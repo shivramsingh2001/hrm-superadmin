@@ -4,8 +4,9 @@
 @section('content')
 @php
     $activeCount = \App\Models\Tenant::where('status', 'active')->count();
-    $isSuper = auth()->user()->isSuperadmin();
-    $canImpersonate = in_array(auth()->user()->role, ['superadmin', 'support'], true);
+    $isSuper = auth()->user()->hasPanelPermission('tenants', 'create');
+    $canEdit = auth()->user()->hasPanelPermission('tenants', 'edit');
+    $canImpersonate = auth()->user()->hasPanelPermission('impersonation', 'create');
 @endphp
 
 <style>
@@ -138,7 +139,7 @@
                         <a href="{{ route('tenants.show', $t) }}" class="btn-icon" title="View">
                             <i class="bi bi-eye fs-6"></i>
                         </a>
-                        @if($isSuper)
+                        @if($canEdit)
                             <button type="button" class="btn-icon" title="Edit"
                                     data-tenant-url="{{ route('tenants.edit', $t) }}?drawer=1" data-tenant-title="Edit · {{ $t->company_name }}">
                                 <i class="bi bi-pencil fs-6"></i>

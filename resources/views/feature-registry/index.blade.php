@@ -2,7 +2,7 @@
 @section('title', 'Feature Registry')
 
 @section('content')
-@php($isSuper = auth()->user()->isSuperadmin())
+@php($isSuper = auth()->user()->hasPanelPermission('feature_registry', 'edit'))
 
 <style>
     .fr-wrap { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }

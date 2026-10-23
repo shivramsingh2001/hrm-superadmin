@@ -16,10 +16,11 @@ use Illuminate\Validation\Rule;
  * Roles" plan). Mirrors the tenant-facing RoleController's pattern: a role has
  * a whole-matrix "replace permissions" action, not a rules engine.
  *
- * Every role (including the 3 seeded system ones — Superadmin/Support/Billing)
- * carries a `base_role`, which is what actually gets written to the still-ENUM
- * super_admins.role column when the role is assigned to a user. This is what
- * lets the user form show a single "Role" dropdown instead of two.
+ * A role's View/Create/Edit/Delete ticks decide what its users see and open
+ * (sa_perm middleware + sidebar). Its `base_role` (access tier) is optional and
+ * is copied to super_admins.role; only "superadmin" changes access (everything),
+ * so a superadmin-tier role has no matrix. The system Support/Billing roles'
+ * ticks are editable; their name/slug/tier are not.
  */
 class SuperAdminRoleController extends Controller
 {
@@ -38,6 +39,7 @@ class SuperAdminRoleController extends Controller
             'permissionsByRole' => $permissionsByRole,
             'modules' => config('sa_rbac.modules'),
             'actions' => config('sa_rbac.actions'),
+            'hints' => config('sa_rbac.hints', []),
             'baseRoles' => self::BASE_ROLES,
         ]);
     }
@@ -48,8 +50,11 @@ class SuperAdminRoleController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:100', 'alpha_dash', 'unique:sa_roles,slug'],
             'description' => ['nullable', 'string', 'max:500'],
-            'base_role' => ['required', Rule::in(self::BASE_ROLES)],
+            'base_role' => ['nullable', Rule::in(self::BASE_ROLES)],
         ]);
+        if (($data['base_role'] ?? null) === 'superadmin' && ! $request->user()->isSuperadmin()) {
+            return back()->with('error', 'Only a superadmin can create a role with the Superadmin access tier.');
+        }
         $slug = ($data['slug'] ?? null) ?: Str::slug($data['name'], '_');
         if (SuperAdminRole::where('slug', $slug)->exists()) {
             return back()->with('error', "A role with slug '{$slug}' already exists.");
@@ -59,7 +64,7 @@ class SuperAdminRoleController extends Controller
             'name' => $data['name'],
             'slug' => $slug,
             'description' => $data['description'] ?? null,
-            'base_role' => $data['base_role'],
+            'base_role' => $data['base_role'] ?? null,
             'is_system' => false,
             'created_by' => $request->user()->id,
         ]);
@@ -78,11 +83,19 @@ class SuperAdminRoleController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:100', 'alpha_dash', Rule::unique('sa_roles', 'slug')->ignore($role->id)],
             'description' => ['nullable', 'string', 'max:500'],
-            'base_role' => ['required', Rule::in(self::BASE_ROLES)],
+            'base_role' => ['nullable', Rule::in(self::BASE_ROLES)],
         ]);
+        $data['base_role'] = $data['base_role'] ?? null;
+        if ($refusal = $this->tierChangeRefusal($request, $role, $data['base_role'])) {
+            return back()->with('error', $refusal);
+        }
 
         $old = $role->only(['name', 'slug', 'description', 'base_role']);
-        $role->update($data);
+        DB::transaction(function () use ($role, $data) {
+            $role->update($data);
+            // Users carry their role's tier in super_admins.role — keep it in step.
+            SuperAdmin::where('role_id', $role->id)->update(['role' => $data['base_role']]);
+        });
         AuditLogger::record('superadmin_role.updated', 'sa_roles', $role->id, $old, $data);
 
         return back()->with('success', "Role '{$role->name}' updated.");
@@ -91,8 +104,11 @@ class SuperAdminRoleController extends Controller
     /** Replace a role's whole permission set from the posted matrix. */
     public function updatePermissions(Request $request, SuperAdminRole $role)
     {
-        if ($role->is_system) {
-            return back()->with('error', 'System roles cannot be edited.');
+        if ($role->base_role === 'superadmin') {
+            return back()->with('error', 'A role with the Superadmin access tier always has every permission.');
+        }
+        if (! $request->user()->isSuperadmin() && (int) $request->user()->role_id === (int) $role->id) {
+            return back()->with('error', 'You cannot change the permissions of your own role.');
         }
 
         $modules = array_keys(config('sa_rbac.modules'));
@@ -144,5 +160,26 @@ class SuperAdminRoleController extends Controller
         $role->delete();
 
         return back()->with('success', 'Role deleted.');
+    }
+    /**
+     * Why this role's access tier can't change to $newTier, or null. Only a
+     * superadmin may add/remove the Superadmin tier or change their own role,
+     * and the last active superadmin can't lose it.
+     */
+    private function tierChangeRefusal(Request $request, SuperAdminRole $role, ?string $newTier): ?string
+    {
+        if ($role->base_role === $newTier) {
+            return null;
+        }
+        $actor = $request->user();
+        if (! $actor->isSuperadmin() && ($role->base_role === 'superadmin' || $newTier === 'superadmin' || (int) $actor->role_id === (int) $role->id)) {
+            return 'Only a superadmin can change this role\'s access tier.';
+        }
+        if ($role->base_role === 'superadmin' && ! SuperAdmin::where('role', 'superadmin')->where('is_active', true)
+            ->where(fn ($w) => $w->whereNull('role_id')->orWhere('role_id', '!=', $role->id))->exists()) {
+            return 'This would leave no active superadmin — give another user the Superadmin role first.';
+        }
+
+        return null;
     }
 }

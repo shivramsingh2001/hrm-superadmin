@@ -2,7 +2,9 @@
 @section('title', 'Feature Templates')
 
 @section('content')
-@php($isSuper = auth()->user()->isSuperadmin())
+@php($isSuper = auth()->user()->hasPanelPermission('feature_templates', 'edit'))
+@php($canCreate = auth()->user()->hasPanelPermission('feature_templates', 'create'))
+@php($canDelete = auth()->user()->hasPanelPermission('feature_templates', 'delete'))
 
 <style>
     .ft-wrap { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -30,7 +32,7 @@
             <h2>Feature Templates</h2>
             <span class="sub">{{ $templates->total() }} template(s) — a named map of feature overrides you can push onto many tenants at once. Each application writes <code style="font-size:.68rem">tenant_feature_overrides</code> rows and busts the tenant's cache; one audit row records every tenant touched.</span>
         </div>
-        @if($isSuper)
+        @if($canCreate)
             <div class="text-end">
                 <button type="button" class="btn btn-sm btn-primary"
                         data-drawer-target="template" data-drawer-url="{{ route('feature-templates.create') }}?drawer=1" data-drawer-title="New template">
@@ -72,6 +74,8 @@
                                     data-drawer-target="apply" data-drawer-url="{{ route('feature-templates.apply-form', $t) }}" data-drawer-title="Apply">
                                 <i class="bi bi-send fs-6"></i>
                             </button>
+                        @endif
+                        @if($canDelete)
                             <form method="POST" action="{{ route('feature-templates.destroy', $t) }}" class="d-inline"
                                   onsubmit="return confirm('Delete template {{ $t->name }}?')">
                                 @csrf @method('DELETE')

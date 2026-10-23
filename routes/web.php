@@ -40,38 +40,50 @@ Route::middleware('throttle:20,1')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
-    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-    Route::post('/dashboard/refresh', [DashboardController::class, 'refresh'])->name('dashboard.refresh')->middleware('throttle:6,1');
-    Route::get('/tenant-health', [\App\Http\Controllers\HealthController::class, 'index'])->name('health.index');
-    Route::get('/api-console', [\App\Http\Controllers\ApiConsoleController::class, 'index'])->name('api-console');
+    // Every page below is gated by the signed-in user's panel-role permission
+    // (`sa_perm:{module},{action}`, modules in config/sa_rbac.php). The
+    // Superadmin access tier passes everything. Without the Dashboard a user
+    // is sent to the first page their role does have.
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard')->middleware('sa_perm:dashboard,view');
+    Route::post('/dashboard/refresh', [DashboardController::class, 'refresh'])->name('dashboard.refresh')->middleware(['sa_perm:dashboard,view', 'throttle:6,1']);
+    Route::get('/tenant-health', [\App\Http\Controllers\HealthController::class, 'index'])->name('health.index')->middleware('sa_perm:tenant_health,view');
+    Route::get('/api-console', [\App\Http\Controllers\ApiConsoleController::class, 'index'])->name('api-console')->middleware('sa_perm:api_console,view');
 
     // Enquiries → payment
-    Route::get('/enquiries', [EnquiryController::class, 'index'])->name('enquiries.index');
-    Route::get('/enquiries/export', [EnquiryController::class, 'export'])->name('enquiries.export');
-    Route::get('/enquiries/create', [EnquiryController::class, 'create'])->name('enquiries.create');
-    Route::post('/enquiries', [EnquiryController::class, 'store'])->name('enquiries.store');
-    Route::get('/enquiries/{inquiry}', [EnquiryController::class, 'show'])->name('enquiries.show');
-    Route::post('/enquiries/{inquiry}/status', [EnquiryController::class, 'updateStatus'])->name('enquiries.status');
-    Route::post('/enquiries/{inquiry}/note', [EnquiryController::class, 'addNote'])->name('enquiries.note');
-    Route::post('/enquiries/{inquiry}/assign', [EnquiryController::class, 'assign'])->name('enquiries.assign');
+    Route::middleware('sa_perm:enquiries,view')->group(function () {
+        Route::get('/enquiries', [EnquiryController::class, 'index'])->name('enquiries.index');
+        Route::get('/enquiries/export', [EnquiryController::class, 'export'])->name('enquiries.export');
+    });
+    Route::middleware('sa_perm:enquiries,create')->group(function () {
+        Route::get('/enquiries/create', [EnquiryController::class, 'create'])->name('enquiries.create');
+        Route::post('/enquiries', [EnquiryController::class, 'store'])->name('enquiries.store');
+    });
+    Route::get('/enquiries/{inquiry}', [EnquiryController::class, 'show'])->name('enquiries.show')->middleware('sa_perm:enquiries,view');
+    Route::middleware('sa_perm:enquiries,edit')->group(function () {
+        Route::post('/enquiries/{inquiry}/status', [EnquiryController::class, 'updateStatus'])->name('enquiries.status');
+        Route::post('/enquiries/{inquiry}/note', [EnquiryController::class, 'addNote'])->name('enquiries.note');
+        Route::post('/enquiries/{inquiry}/assign', [EnquiryController::class, 'assign'])->name('enquiries.assign');
+    });
     Route::post('/enquiries/{inquiry}/payment', [EnquiryController::class, 'recordPayment'])
-        ->middleware('sa_role:billing')->name('enquiries.payment');
+        ->middleware('sa_perm:billing,create')->name('enquiries.payment');
 
-    // Tenant provisioning (superadmin only)
-    Route::middleware('sa_role:superadmin')->group(function () {
+    // Tenant provisioning
+    Route::middleware('sa_perm:tenants,create')->group(function () {
         Route::get('/tenants/create', [ProvisioningController::class, 'create'])->name('tenants.create');
         Route::post('/tenants', [ProvisioningController::class, 'store'])->name('tenants.store');
     });
 
     // Tenants
-    Route::get('/tenants', [TenantController::class, 'index'])->name('tenants.index');
-    Route::get('/tenants/export', [TenantController::class, 'export'])->name('tenants.export');
-    Route::get('/tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
-    Route::post('/tenants/{tenant}/features', [TenantController::class, 'updateFeature'])->name('tenants.features');
-    Route::post('/tenants/{tenant}/payments', [TenantController::class, 'recordPayment'])->name('tenants.payments');
-    // Lifecycle — suspension / plan / limits / deletion are superadmin-only;
-    // renew / trial-convert also allow the billing role (they take a payment).
-    Route::middleware('sa_role:superadmin')->group(function () {
+    Route::middleware('sa_perm:tenants,view')->group(function () {
+        Route::get('/tenants', [TenantController::class, 'index'])->name('tenants.index');
+        Route::get('/tenants/export', [TenantController::class, 'export'])->name('tenants.export');
+        Route::get('/tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
+        // Internal notes — anyone who can see the tenant can note it.
+        Route::post('/tenants/{tenant}/notes', [TenantController::class, 'addNote'])->name('tenants.notes.store');
+        Route::delete('/tenants/{tenant}/notes/{note}', [TenantController::class, 'deleteNote'])->name('tenants.notes.destroy');
+    });
+    Route::middleware('sa_perm:tenants,edit')->group(function () {
+        Route::post('/tenants/{tenant}/features', [TenantController::class, 'updateFeature'])->name('tenants.features');
         Route::get('/tenants/{tenant}/edit', [TenantController::class, 'edit'])->name('tenants.edit');
         Route::put('/tenants/{tenant}', [TenantController::class, 'update'])->name('tenants.update');
         Route::post('/tenants/{tenant}/suspend', [TenantController::class, 'suspend'])->name('tenants.suspend');
@@ -82,89 +94,100 @@ Route::middleware('auth')->group(function () {
         Route::post('/tenants/{tenant}/duration', [TenantController::class, 'setDuration'])->name('tenants.duration');
         Route::post('/tenants/{tenant}/modules', [TenantController::class, 'updateModules'])->name('tenants.modules');
         Route::post('/tenants/{tenant}/extend-trial', [TenantController::class, 'extendTrial'])->name('tenants.extend-trial');
-        Route::post('/tenants/{tenant}/request-deletion', [TenantController::class, 'requestDeletion'])->name('tenants.request-deletion');
-        Route::post('/tenants/{tenant}/cancel-deletion', [TenantController::class, 'cancelDeletion'])->name('tenants.cancel-deletion');
-    });
-    Route::middleware('sa_role:billing')->group(function () {
-        Route::post('/tenants/{tenant}/renew', [TenantController::class, 'renew'])->name('tenants.renew');
-        Route::post('/tenants/{tenant}/convert-trial', [TenantController::class, 'convertTrial'])->name('tenants.convert-trial');
-    });
 
-    // Subscription plans
-    Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');
-    Route::middleware('sa_role:superadmin')->group(function () {
-        Route::get('/plans/create', [PlanController::class, 'create'])->name('plans.create');
-        Route::post('/plans', [PlanController::class, 'store'])->name('plans.store');
-        Route::get('/plans/{plan}/edit', [PlanController::class, 'edit'])->name('plans.edit');
-        Route::put('/plans/{plan}', [PlanController::class, 'update'])->name('plans.update');
-        Route::delete('/plans/{plan}', [PlanController::class, 'destroy'])->name('plans.destroy');
-        Route::patch('/plans/{plan}/toggle', [PlanController::class, 'toggle'])->name('plans.toggle');
-        Route::post('/plans/{plan}/revert/{version}', [PlanController::class, 'revert'])->name('plans.revert');
-    });
-
-    // Feature registry
-    Route::get('/feature-registry', [FeatureRegistryController::class, 'index'])->name('feature-registry.index');
-    Route::middleware('sa_role:superadmin')->group(function () {
-        Route::post('/feature-registry/reseed', [FeatureRegistryController::class, 'reseed'])->name('feature-registry.reseed');
-        Route::post('/feature-registry/{key}', [FeatureRegistryController::class, 'update'])->name('feature-registry.update');
-    });
-
-    // Impersonation & support
-    Route::get('/impersonation', [\App\Http\Controllers\ImpersonationController::class, 'index'])->name('impersonation.index');
-    Route::post('/impersonation/{token}/end', [\App\Http\Controllers\ImpersonationController::class, 'end'])->name('impersonation.end');
-    Route::post('/tenants/{tenant}/impersonate', [\App\Http\Controllers\ImpersonationController::class, 'start'])
-        ->middleware('sa_role:support')->name('tenants.impersonate');
-    Route::post('/tenants/{tenant}/notes', [TenantController::class, 'addNote'])->name('tenants.notes.store');
-    Route::delete('/tenants/{tenant}/notes/{note}', [TenantController::class, 'deleteNote'])->name('tenants.notes.destroy');
-
-    // Tenant RBAC (superadmin manages roles on a tenant's behalf)
-    Route::middleware('sa_role:superadmin')->group(function () {
+        // Tenant RBAC (managing roles on a tenant's behalf)
         Route::post('/tenants/{tenant}/roles', [\App\Http\Controllers\RoleController::class, 'store'])->name('tenants.roles.store');
         Route::post('/tenants/{tenant}/roles/{role}/permissions', [\App\Http\Controllers\RoleController::class, 'updatePermissions'])->name('tenants.roles.permissions');
         Route::post('/tenants/{tenant}/roles/{role}/clone', [\App\Http\Controllers\RoleController::class, 'clone'])->name('tenants.roles.clone');
         Route::delete('/tenants/{tenant}/roles/{role}', [\App\Http\Controllers\RoleController::class, 'destroy'])->name('tenants.roles.destroy');
     });
+    Route::middleware('sa_perm:tenants,delete')->group(function () {
+        Route::post('/tenants/{tenant}/request-deletion', [TenantController::class, 'requestDeletion'])->name('tenants.request-deletion');
+        Route::post('/tenants/{tenant}/cancel-deletion', [TenantController::class, 'cancelDeletion'])->name('tenants.cancel-deletion');
+    });
+    // Money on a tenant — payments, renew, trial-convert.
+    Route::middleware('sa_perm:billing,create')->group(function () {
+        Route::post('/tenants/{tenant}/payments', [TenantController::class, 'recordPayment'])->name('tenants.payments');
+        Route::post('/tenants/{tenant}/renew', [TenantController::class, 'renew'])->name('tenants.renew');
+        Route::post('/tenants/{tenant}/convert-trial', [TenantController::class, 'convertTrial'])->name('tenants.convert-trial');
+    });
+
+    // Subscription plans
+    Route::get('/plans', [PlanController::class, 'index'])->name('plans.index')->middleware('sa_perm:plans,view');
+    Route::middleware('sa_perm:plans,create')->group(function () {
+        Route::get('/plans/create', [PlanController::class, 'create'])->name('plans.create');
+        Route::post('/plans', [PlanController::class, 'store'])->name('plans.store');
+    });
+    Route::middleware('sa_perm:plans,edit')->group(function () {
+        Route::get('/plans/{plan}/edit', [PlanController::class, 'edit'])->name('plans.edit');
+        Route::put('/plans/{plan}', [PlanController::class, 'update'])->name('plans.update');
+        Route::patch('/plans/{plan}/toggle', [PlanController::class, 'toggle'])->name('plans.toggle');
+        Route::post('/plans/{plan}/revert/{version}', [PlanController::class, 'revert'])->name('plans.revert');
+    });
+    Route::delete('/plans/{plan}', [PlanController::class, 'destroy'])->name('plans.destroy')->middleware('sa_perm:plans,delete');
+
+    // Feature registry
+    Route::get('/feature-registry', [FeatureRegistryController::class, 'index'])->name('feature-registry.index')->middleware('sa_perm:feature_registry,view');
+    Route::middleware('sa_perm:feature_registry,edit')->group(function () {
+        Route::post('/feature-registry/reseed', [FeatureRegistryController::class, 'reseed'])->name('feature-registry.reseed');
+        Route::post('/feature-registry/{key}', [FeatureRegistryController::class, 'update'])->name('feature-registry.update');
+    });
+
+    // Impersonation & support
+    Route::middleware('sa_perm:impersonation,view')->group(function () {
+        Route::get('/impersonation', [\App\Http\Controllers\ImpersonationController::class, 'index'])->name('impersonation.index');
+        Route::post('/impersonation/{token}/end', [\App\Http\Controllers\ImpersonationController::class, 'end'])->name('impersonation.end');
+    });
+    Route::post('/tenants/{tenant}/impersonate', [\App\Http\Controllers\ImpersonationController::class, 'start'])
+        ->middleware('sa_perm:impersonation,create')->name('tenants.impersonate');
 
     // Bulk feature-override templates
-    Route::get('/feature-templates', [FeatureTemplateController::class, 'index'])->name('feature-templates.index');
-    Route::middleware('sa_role:superadmin')->group(function () {
+    Route::get('/feature-templates', [FeatureTemplateController::class, 'index'])->name('feature-templates.index')->middleware('sa_perm:feature_templates,view');
+    Route::middleware('sa_perm:feature_templates,create')->group(function () {
         Route::get('/feature-templates/create', [FeatureTemplateController::class, 'create'])->name('feature-templates.create');
         Route::post('/feature-templates', [FeatureTemplateController::class, 'store'])->name('feature-templates.store');
-        Route::delete('/feature-templates/{template}', [FeatureTemplateController::class, 'destroy'])->name('feature-templates.destroy');
+    });
+    Route::middleware('sa_perm:feature_templates,edit')->group(function () {
         Route::get('/feature-templates/{template}/apply', [FeatureTemplateController::class, 'applyForm'])->name('feature-templates.apply-form');
         Route::post('/feature-templates/{template}/apply', [FeatureTemplateController::class, 'apply'])->name('feature-templates.apply');
     });
+    Route::delete('/feature-templates/{template}', [FeatureTemplateController::class, 'destroy'])->name('feature-templates.destroy')->middleware('sa_perm:feature_templates,delete');
 
-    // Platform maintenance mode (HRM web + mobile API). Everyone can view;
-    // only superadmins change it.
-    Route::get('/maintenance', [\App\Http\Controllers\MaintenanceController::class, 'index'])->name('maintenance.index');
-    Route::middleware('sa_role:superadmin')->group(function () {
+    // Platform maintenance mode (HRM web + mobile API).
+    Route::get('/maintenance', [\App\Http\Controllers\MaintenanceController::class, 'index'])->name('maintenance.index')->middleware('sa_perm:maintenance,view');
+    Route::middleware('sa_perm:maintenance,edit')->group(function () {
         Route::post('/maintenance', [\App\Http\Controllers\MaintenanceController::class, 'update'])->name('maintenance.update');
         Route::post('/maintenance/disable', [\App\Http\Controllers\MaintenanceController::class, 'disable'])->name('maintenance.disable');
     });
 
     // Audit logs
-    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
-    Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->name('audit-logs.export');
+    Route::middleware('sa_perm:audit_logs,view')->group(function () {
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->name('audit-logs.export');
+    });
 
-    // Panel users & custom roles (superadmin only)
-    Route::middleware('sa_role:superadmin')->group(function () {
-        Route::get('/superadmin-users', [SuperAdminUserController::class, 'index'])->name('superadmin-users.index');
+    // Panel users & custom roles
+    Route::get('/superadmin-users', [SuperAdminUserController::class, 'index'])->name('superadmin-users.index')->middleware('sa_perm:users,view');
+    Route::middleware('sa_perm:users,create')->group(function () {
         Route::get('/superadmin-users/create', [SuperAdminUserController::class, 'create'])->name('superadmin-users.create');
         Route::post('/superadmin-users', [SuperAdminUserController::class, 'store'])->name('superadmin-users.store');
+    });
+    Route::middleware('sa_perm:users,edit')->group(function () {
         Route::get('/superadmin-users/{superadmin}/edit', [SuperAdminUserController::class, 'edit'])->name('superadmin-users.edit');
         Route::put('/superadmin-users/{superadmin}', [SuperAdminUserController::class, 'update'])->name('superadmin-users.update');
         Route::post('/superadmin-users/{superadmin}/toggle', [SuperAdminUserController::class, 'toggle'])->name('superadmin-users.toggle');
         Route::post('/superadmin-users/{superadmin}/reset-totp', [SuperAdminUserController::class, 'resetTotp'])->name('superadmin-users.reset-totp');
-
-        Route::get('/superadmin-roles', [SuperAdminRoleController::class, 'index'])->name('superadmin-roles.index');
-        Route::post('/superadmin-roles', [SuperAdminRoleController::class, 'store'])->name('superadmin-roles.store');
-        Route::put('/superadmin-roles/{role}', [SuperAdminRoleController::class, 'update'])->name('superadmin-roles.update');
-        Route::post('/superadmin-roles/{role}/permissions', [SuperAdminRoleController::class, 'updatePermissions'])->name('superadmin-roles.permissions');
-        Route::delete('/superadmin-roles/{role}', [SuperAdminRoleController::class, 'destroy'])->name('superadmin-roles.destroy');
     });
 
-    // Notifications
+    Route::get('/superadmin-roles', [SuperAdminRoleController::class, 'index'])->name('superadmin-roles.index')->middleware('sa_perm:roles,view');
+    Route::post('/superadmin-roles', [SuperAdminRoleController::class, 'store'])->name('superadmin-roles.store')->middleware('sa_perm:roles,create');
+    Route::middleware('sa_perm:roles,edit')->group(function () {
+        Route::put('/superadmin-roles/{role}', [SuperAdminRoleController::class, 'update'])->name('superadmin-roles.update');
+        Route::post('/superadmin-roles/{role}/permissions', [SuperAdminRoleController::class, 'updatePermissions'])->name('superadmin-roles.permissions');
+    });
+    Route::delete('/superadmin-roles/{role}', [SuperAdminRoleController::class, 'destroy'])->name('superadmin-roles.destroy')->middleware('sa_perm:roles,delete');
+
+    // Notifications — every panel user's own inbox, no permission needed.
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     // Header bell dropdown (same behaviour as the HRM app's bell)
     Route::get('/notifications/latest', [NotificationController::class, 'latest'])->name('notifications.latest');
@@ -180,15 +203,15 @@ Route::middleware('auth')->group(function () {
         // "Send Broadcast" is now a drawer on the index/history page itself
         // (resources/views/broadcast/_send-drawer.blade.php) — no separate
         // /create page.
-        Route::get('/', [BroadcastController::class, 'index'])->name('index');
+        Route::get('/', [BroadcastController::class, 'index'])->name('index')->middleware('sa_perm:broadcasts,view');
 
         // Literal segments MUST be registered before the /{id} wildcard
         // below, or a request to /broadcast/store would match {id}='store'.
-        Route::middleware('sa_role:superadmin,support')->group(function () {
+        Route::middleware('sa_perm:broadcasts,create')->group(function () {
             Route::post('/store', [BroadcastController::class, 'store'])->name('store');
             Route::post('/preview-count', [BroadcastController::class, 'previewCount'])->name('preview-count')->middleware('throttle:30,1');
         });
 
-        Route::get('/{id}', [BroadcastController::class, 'show'])->name('show');
+        Route::get('/{id}', [BroadcastController::class, 'show'])->name('show')->middleware('sa_perm:broadcasts,view');
     });
 });

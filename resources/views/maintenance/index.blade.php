@@ -3,7 +3,7 @@
 
 @section('content')
 @php
-    $isSuper = auth()->user()->isSuperadmin();
+    $isSuper = auth()->user()->hasPanelPermission('maintenance', 'edit');
     $state = $mode->state();
     $badge = ['off' => ['secondary', 'Off'], 'scheduled' => ['warning text-dark', 'Scheduled'], 'live' => ['danger', 'Live'], 'ended' => ['secondary', 'Ended']][$state];
     $fmt = fn ($c) => $c ? $c->format('Y-m-d\TH:i') : '';

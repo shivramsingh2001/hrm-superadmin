@@ -5,8 +5,16 @@ Built to the SRS at `D:\HRMNEW\DOCS\SRS_SuperAdminPanel_revised (1).docx`.
 
 ## What Milestone 1 covers
 
-- **Auth** — `super_admins` table, session login, 5-attempts→15-min lockout, `sa_role:` gate
-  (superadmin / support / billing). TOTP + IP allow-listing are stubbed for a later milestone.
+- **Auth** — `super_admins` table, session login, 5-attempts→15-min lockout. TOTP + IP allow-listing are stubbed for a later milestone.
+- **Panel access (2026-10-23)** — every page/action is gated by the user's panel role ticks
+  (`sa_perm:{module},{action}`, modules + sidebar in `config/sa_rbac.php`, check
+  `SuperAdmin::hasPanelPermission()`); the sidebar shows only modules with View, and a user without
+  the Dashboard lands on their first allowed page. The role's access tier is optional — only the
+  Superadmin tier means "everything" (support / billing are labels). Guards: only a superadmin can
+  give/remove the Superadmin tier or change a superadmin; nobody but a superadmin edits their own
+  role; the last active superadmin can't be demoted. Migration
+  `2026_10_23_000001_panel_roles_permission_based_access` makes `super_admins.role` nullable and seeds
+  the system Support/Billing roles with ticks matching their old access.
 - **Dashboard** — tenant counts, open enquiries, estimated MRR (5-min cache), recent tenants,
   trials expiring in 30 days.
 - **Tenants** — list/search; detail tabs: Overview, Features, Users (read-only), Billing, Roles,
@@ -116,7 +124,7 @@ flag). Reworked dashboard reads the snapshot + Chart.js charts; new **Tenant Hea
 JSON API at `/api/v1/super-admin/*` (29 routes) over the existing services. `App\Services\Jwt`
 (hand-rolled HS256, `SUPER_ADMIN_JWT_SECRET` — 80 hex, verified distinct from `APP_KEY` / the HRM's
 secret). Middleware: `ForceJsonResponse` (JSON errors), `api.jwt` (`ApiJwtAuth` — token verify +
-`is_active` + IP allow-list, sets `Auth::user()`), `api.sa_role:<role>` per-route gate. Controllers
+`is_active` + IP allow-list, sets `Auth::user()`), `api.sa_perm:<module>,<action>` per-route gate (same role ticks as the panel). Controllers
 under `app/Http/Controllers/Api/` cover auth (password + TOTP `code`, refresh, logout, me),
 dashboard, enquiries, tenants (incl. provision / suspend / activate / change-plan / features /
 impersonate), plans, roles + permission matrix, audit logs. Envelope: `{data}` / `{error:{code,

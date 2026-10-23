@@ -46,6 +46,7 @@
         .role-badge-superadmin { background:#eff6ff; color:#2563eb; }
         .role-badge-support { background:#f5f3ff; color:#7c3aed; }
         .role-badge-billing { background:#ecfdf5; color:#059669; }
+        .role-badge-custom { background:#fef3c7; color:#92400e; }
         .logout-btn { display:inline-flex; align-items:center; gap:.3rem; font-size:.72rem; font-weight:600; color:#6b7280;
             background:transparent; border:1px solid #e5e7eb; border-radius:.5rem; padding:.32rem .6rem; line-height:1; }
         .logout-btn:hover { background:#fef2f2; border-color:#fecaca; color:#dc2626; }
@@ -93,22 +94,12 @@
             <span class="text"><strong>HRM Super Admin</strong><span>Platform console</span></span>
         </div>
         @php($r = request()->route()?->getName())
-        <a href="{{ route('dashboard') }}" class="{{ $r === 'dashboard' ? 'active' : '' }}"><i class="bi bi-speedometer2"></i> Dashboard</a>
-        <a href="{{ route('enquiries.index') }}" class="{{ str_starts_with($r ?? '', 'enquiries.') ? 'active' : '' }}"><i class="bi bi-inbox"></i> Enquiries</a>
-        <a href="{{ route('tenants.index') }}" class="{{ str_starts_with($r ?? '', 'tenants.') ? 'active' : '' }}"><i class="bi bi-building"></i> Tenants</a>
-        <a href="{{ route('plans.index') }}" class="{{ str_starts_with($r ?? '', 'plans.') ? 'active' : '' }}"><i class="bi bi-tags"></i> Subscription Plans</a>
-        <a href="{{ route('feature-registry.index') }}" class="{{ str_starts_with($r ?? '', 'feature-registry.') ? 'active' : '' }}"><i class="bi bi-toggles"></i> Feature Registry</a>
-        <a href="{{ route('feature-templates.index') }}" class="{{ str_starts_with($r ?? '', 'feature-templates.') ? 'active' : '' }}"><i class="bi bi-collection"></i> Feature Templates</a>
-        <a href="{{ route('broadcast.index') }}" class="{{ str_starts_with($r ?? '', 'broadcast.') ? 'active' : '' }}"><i class="bi bi-broadcast"></i> Broadcast Notifications</a>
-        <a href="{{ route('impersonation.index') }}" class="{{ str_starts_with($r ?? '', 'impersonation.') ? 'active' : '' }}"><i class="bi bi-person-badge"></i> Impersonation</a>
-        <a href="{{ route('maintenance.index') }}" class="{{ str_starts_with($r ?? '', 'maintenance.') ? 'active' : '' }}"><i class="bi bi-cone-striped"></i> Maintenance Mode</a>
-        <a href="{{ route('health.index') }}" class="{{ str_starts_with($r ?? '', 'health.') ? 'active' : '' }}"><i class="bi bi-heart-pulse"></i> Tenant Health</a>
-        <a href="{{ route('audit-logs.index') }}" class="{{ str_starts_with($r ?? '', 'audit-logs.') ? 'active' : '' }}"><i class="bi bi-journal-text"></i> Audit Logs</a>
-        <a href="{{ route('api-console') }}" class="{{ $r === 'api-console' ? 'active' : '' }}"><i class="bi bi-terminal"></i> API Console</a>
-        @if(auth()->user()->isSuperadmin())
-            <a href="{{ route('superadmin-users.index') }}" class="{{ str_starts_with($r ?? '', 'superadmin-users.') ? 'active' : '' }}"><i class="bi bi-people"></i> Users</a>
-            <a href="{{ route('superadmin-roles.index') }}" class="{{ str_starts_with($r ?? '', 'superadmin-roles.') ? 'active' : '' }}"><i class="bi bi-key"></i> Roles</a>
-        @endif
+        {{-- Only the pages the user's panel role can view (config/sa_rbac.php 'menu') --}}
+        @foreach(config('sa_rbac.menu') as $item)
+            @continue(! auth()->user()->hasPanelPermission($item['module']))
+            @php($isActive = str_ends_with($item['active'], '.') ? str_starts_with($r ?? '', $item['active']) : $r === $item['active'])
+            <a href="{{ route($item['route']) }}" class="{{ $isActive ? 'active' : '' }}"><i class="bi {{ $item['icon'] }}"></i> {{ $item['label'] }}</a>
+        @endforeach
 
         <div class="sidebar-foot mt-auto">v0.9 · Phases 1–9</div>
     </nav>
@@ -144,7 +135,7 @@
                     <span class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
                     <div>
                         <div class="user-name">{{ auth()->user()->name }}</div>
-                        <span class="role-badge role-badge-{{ auth()->user()->role }}">{{ auth()->user()->role }}</span>
+                        <span class="role-badge role-badge-{{ auth()->user()->role ?: 'custom' }}">{{ auth()->user()->panelRole?->name ?? auth()->user()->role }}</span>
                     </div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">@csrf

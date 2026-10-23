@@ -14,9 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'sa_role' => \App\Http\Middleware\EnsureSuperAdminRole::class,
+            'sa_perm' => \App\Http\Middleware\EnsurePanelPermission::class,
             'api.jwt' => \App\Http\Middleware\ApiJwtAuth::class,
-            'api.sa_role' => \App\Http\Middleware\ApiSuperAdminRole::class,
+            'api.sa_perm' => \App\Http\Middleware\ApiPanelPermission::class,
         ]);
         $middleware->redirectGuestsTo(fn () => route('login'));
 

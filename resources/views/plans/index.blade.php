@@ -5,7 +5,8 @@
 @php
     $featTotal = count(config('features'));
     $activeCount = $plans->where('is_active', true)->count();
-    $isSuper = auth()->user()->isSuperadmin();
+    $isSuper = auth()->user()->hasPanelPermission('plans', 'edit');
+    $canCreate = auth()->user()->hasPanelPermission('plans', 'create');
 @endphp
 
 <style>
@@ -38,7 +39,7 @@
             <h2>Subscription Plans</h2>
             <span class="sub">{{ $plans->count() }} total · {{ $activeCount }} active</span>
         </div>
-        @if($isSuper)
+        @if($canCreate)
             <div class="text-end">
                 <button type="button" class="btn btn-sm btn-primary"
                         data-plan-url="{{ route('plans.create') }}?drawer=1" data-plan-title="New plan">

@@ -2,7 +2,7 @@
 @section('title', 'Broadcast Notifications')
 
 @section('content')
-@php($canSend = auth()->user()->isSuperadmin() || auth()->user()->isSupport())
+@php($canSend = auth()->user()->hasPanelPermission('broadcasts', 'create'))
 <style>
     /* ==================== Stat cards — same STYLE/anatomy as hrm (3)'s
        Broadcast Notifications page (.bcast-stat-card: white card, blue

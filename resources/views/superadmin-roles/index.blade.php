@@ -32,17 +32,18 @@
     .modal-compact .form-control, .modal-compact .form-select { font-size: .85rem; }
 </style>
 
+@php($me = auth()->user())
 <div class="sr-wrap">
     <div class="sr-head">
         <div>
             <h2>Panel Roles</h2>
-            <span class="sub">{{ $roles->count() }} role(s) — a single role list, including the built-in Superadmin/Support/Billing tiers, each with a per-module View/Create/Edit/Delete permission set assignable to a panel user.</span>
+            <span class="sub">{{ $roles->count() }} role(s). A panel user sees and opens only the pages their role has ticked (View/Create/Edit/Delete per module). The access tier is optional — a role with the <b>Superadmin</b> tier always has everything.</span>
         </div>
         <div class="text-end">
-            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createRoleModal">
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createRoleModal" @disabled(! $me->hasPanelPermission('roles', 'create'))>
                 <i class="bi bi-plus-lg"></i> New Role
             </button>
-            <div class="new-hint">Define a name, access tier, and permission set.</div>
+            <div class="new-hint">Name the role, then tick its permissions.</div>
         </div>
     </div>
 
@@ -68,27 +69,27 @@
                     <td class="fw-semibold">{{ $r->name }}@if($r->is_system)<span class="system-badge">system</span>@endif</td>
                     <td><code>{{ $r->slug }}</code></td>
                     <td><div class="desc" title="{{ $r->description }}">{{ $r->description ?: '—' }}</div></td>
-                    <td>@if($r->base_role)<span class="base-pill">{{ ucfirst($r->base_role) }}</span>@else<span class="text-danger" style="font-size:.7rem">not set</span>@endif</td>
-                    <td><span class="mod-badge">{{ $r->permissions_count }}</span></td>
+                    <td>@if($r->base_role)<span class="base-pill">{{ ucfirst($r->base_role) }}</span>@else<span class="text-secondary" style="font-size:.7rem">none</span>@endif</td>
+                    <td>@if($r->base_role === 'superadmin')<span class="mod-badge">all</span>@else<span class="mod-badge">{{ $r->permissions_count }}</span>@endif</td>
                     <td class="text-secondary">{{ $r->super_admins_count }}</td>
                     <td class="text-end text-nowrap">
                         <button class="btn-icon" title="{{ $r->is_system ? 'System roles cannot be edited' : 'Edit role' }}" type="button"
-                                data-bs-toggle="modal" data-bs-target="#editRoleModal{{ $r->id }}" {{ $r->is_system ? 'disabled' : '' }}>
+                                data-bs-toggle="modal" data-bs-target="#editRoleModal{{ $r->id }}" {{ ($r->is_system || ! $me->hasPanelPermission('roles', 'edit')) ? 'disabled' : '' }}>
                             <i class="bi bi-pencil fs-6"></i>
                         </button>
-                        <button class="btn-icon" title="Edit permissions" type="button" data-bs-toggle="collapse" data-bs-target="#permPanel{{ $r->id }}" {{ $r->is_system ? 'disabled' : '' }}>
+                        <button class="btn-icon" title="{{ $r->base_role === 'superadmin' ? 'Superadmin tier has every permission' : 'Edit permissions' }}" type="button" data-bs-toggle="collapse" data-bs-target="#permPanel{{ $r->id }}" {{ ($r->base_role === 'superadmin' || ! $me->hasPanelPermission('roles', 'edit')) ? 'disabled' : '' }}>
                             <i class="bi bi-sliders fs-6"></i>
                         </button>
                         <form method="POST" action="{{ route('superadmin-roles.destroy', $r) }}" class="d-inline"
                               onsubmit="return confirm('Delete role {{ $r->name }}?')">
                             @csrf @method('DELETE')
-                            <button type="submit" class="btn-icon danger" title="{{ $r->is_system ? 'System roles cannot be deleted' : 'Delete' }}" {{ $r->is_system ? 'disabled' : '' }}>
+                            <button type="submit" class="btn-icon danger" title="{{ $r->is_system ? 'System roles cannot be deleted' : 'Delete' }}" {{ ($r->is_system || ! $me->hasPanelPermission('roles', 'delete')) ? 'disabled' : '' }}>
                                 <i class="bi bi-trash fs-6"></i>
                             </button>
                         </form>
                     </td>
                 </tr>
-                @unless($r->is_system)
+                @unless($r->base_role === 'superadmin')
                 <tr class="collapse" id="permPanel{{ $r->id }}">
                     <td colspan="8" class="perm-panel p-3">
                         <form method="POST" action="{{ route('superadmin-roles.permissions', $r) }}">
@@ -99,7 +100,7 @@
                                     <tbody>
                                     @foreach($modules as $mkey => $mlabel)
                                         <tr>
-                                            <td>{{ $mlabel }} <code class="text-secondary" style="font-size:.65rem">{{ $mkey }}</code></td>
+                                            <td>{{ $mlabel }} <code class="text-secondary" style="font-size:.65rem">{{ $mkey }}</code>@if($hints[$mkey] ?? null)<div class="text-secondary" style="font-size:.65rem">{{ $hints[$mkey] }}</div>@endif</td>
                                             @foreach($actions as $a)
                                                 <td><input type="checkbox" name="perm[{{ $mkey }}][{{ $a }}]" value="1"
                                                     @checked(in_array($a, $rolePerms[$mkey] ?? []))></td>
@@ -109,6 +110,7 @@
                                     </tbody>
                                 </table>
                             </div>
+                            <div class="text-secondary mb-2" style="font-size:.7rem">View on a module shows it in the sidebar and opens its pages. Create/Edit/Delete only work together with View.</div>
                             <button class="btn btn-sm btn-primary">Save matrix</button>
                         </form>
                     </td>
@@ -137,12 +139,12 @@
                     <input name="name" class="form-control form-control-sm mb-2" placeholder="e.g. Read-only Auditor" required>
                     <label class="form-label">Slug</label>
                     <input name="slug" class="form-control form-control-sm mb-2" placeholder="auto from name">
-                    <label class="form-label">Access tier *</label>
-                    <select name="base_role" class="form-select form-select-sm mb-2" required>
-                        <option value="">— select —</option>
+                    <label class="form-label">Access tier (optional)</label>
+                    <select name="base_role" class="form-select form-select-sm mb-2">
+                        <option value="">None — use the ticked permissions</option>
                         @foreach($baseRoles as $b)<option value="{{ $b }}">{{ ucfirst($b) }}</option>@endforeach
                     </select>
-                    <div class="text-secondary mb-2" style="font-size:.68rem">Sets what this role can access at the broadest level (matches today's login gate). Fine-grained module permissions are set after creating the role.</div>
+                    <div class="text-secondary mb-2" style="font-size:.68rem">Leave as None for a normal role — users see only what you tick after creating it. Superadmin = full access to everything (only a superadmin can give it). Support / Billing are labels only.</div>
                     <label class="form-label">Description</label>
                     <input name="description" class="form-control form-control-sm" placeholder="Description (optional)">
                 </div>
@@ -172,9 +174,9 @@
                         <input name="name" value="{{ $r->name }}" class="form-control form-control-sm mb-2" required>
                         <label class="form-label">Slug *</label>
                         <input name="slug" value="{{ $r->slug }}" class="form-control form-control-sm mb-2" required>
-                        <label class="form-label">Access tier *</label>
-                        <select name="base_role" class="form-select form-select-sm mb-2" required>
-                            <option value="">— select —</option>
+                        <label class="form-label">Access tier (optional)</label>
+                        <select name="base_role" class="form-select form-select-sm mb-2">
+                            <option value="">None — use the ticked permissions</option>
                             @foreach($baseRoles as $b)<option value="{{ $b }}" @selected($r->base_role === $b)>{{ ucfirst($b) }}</option>@endforeach
                         </select>
                         <label class="form-label">Description</label>

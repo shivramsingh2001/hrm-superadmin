@@ -6,7 +6,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
  * Platform staff. Maps to the shared hrm_22_04.super_admins table.
- * Roles: superadmin | support | billing.
+ * `role` = access tier of the panel role (superadmin | support | billing, or
+ * null when the role has none); only the superadmin tier changes access.
  */
 class SuperAdmin extends Authenticatable
 {
@@ -60,20 +61,40 @@ class SuperAdmin extends Authenticatable
         return $this->belongsTo(SuperAdminRole::class, 'role_id');
     }
 
+    /** "module:action" ticks of this user's panel role, loaded once per request. */
+    private ?array $panelPermissionKeys = null;
+
     /**
-     * Phase 1: recorded and assignable, but not yet consulted by any route or
-     * view — the base `role` ENUM (superadmin/support/billing) remains the
-     * only thing actually enforced today. Foundation for a later phase.
+     * What a panel user may see and open. The Superadmin access tier has
+     * everything; every other user has exactly the View/Create/Edit/Delete
+     * ticks of their panel role (no role = nothing). Enforced by the
+     * sa_perm / api.sa_perm middleware, the sidebar and the page buttons.
      * (Deliberately not named `can()` — that's reserved by Laravel's
      * Authorizable contract and shouldn't be overridden here.)
      */
-    public function hasPanelPermission(string $module, string $action): bool
+    public function hasPanelPermission(string $module, string $action = 'view'): bool
     {
         if ($this->isSuperadmin()) {
             return true;
         }
 
-        return $this->panelRole?->permissions()
-            ->where('module', $module)->where('action', $action)->exists() ?? false;
+        $this->panelPermissionKeys ??= $this->role_id
+            ? SuperAdminRolePermission::where('role_id', $this->role_id)->get(['module', 'action'])
+                ->map(fn ($p) => "{$p->module}:{$p->action}")->flip()->all()
+            : [];
+
+        return isset($this->panelPermissionKeys["{$module}:{$action}"]);
+    }
+
+    /** First sidebar page this user may open — where they land when the Dashboard isn't theirs. */
+    public function firstPanelRoute(): ?string
+    {
+        foreach (config('sa_rbac.menu') as $item) {
+            if ($this->hasPanelPermission($item['module'])) {
+                return $item['route'];
+            }
+        }
+
+        return null;
     }
 }

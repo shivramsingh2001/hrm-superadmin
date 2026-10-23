@@ -38,13 +38,17 @@
             </div>
         </div>
         <div class="d-flex gap-2">
-            @if(auth()->user()->isSuperadmin())
+            @php
+                $canEditTenant = auth()->user()->hasPanelPermission('tenants', 'edit');
+            @endphp
+            @if($canEditTenant)
                 <button type="button" class="btn btn-sm btn-outline-secondary"
                         data-tenant-url="{{ route('tenants.edit', $tenant) }}?drawer=1" data-tenant-title="Edit · {{ $tenant->company_name }}">
                     <i class="bi bi-pencil"></i> Edit
                 </button>
             @endif
-            @if($tenant->status === 'suspended')
+            @if(! $canEditTenant)
+            @elseif($tenant->status === 'suspended')
                 <form method="POST" action="{{ route('tenants.activate', $tenant) }}">@csrf
                     <button class="btn btn-sm btn-success"><i class="bi bi-play-circle"></i> Reactivate</button></form>
             @else
@@ -154,13 +158,13 @@
                             <input type="hidden" name="action" value="{{ $f['effective'] ? 'disable' : 'enable' }}">
                             <input name="reason" class="form-control form-control-sm" placeholder="reason (optional)" style="min-width:90px">
                             <div class="form-check form-switch mb-0" title="Turn this feature on/off for this tenant">
-                                <input class="form-check-input" type="checkbox" role="switch" style="width:2.4em;height:1.25em;cursor:pointer" @checked($f['effective'])>
+                                <input class="form-check-input" type="checkbox" role="switch" style="width:2.4em;height:1.25em;cursor:pointer" @checked($f['effective']) @disabled(! $canEditTenant)>
                             </div>
                         </form>
                         <form method="POST" action="{{ route('tenants.features', $tenant) }}" class="js-clear-override {{ $f['source'] === 'override' ? '' : 'd-none' }}">
                             @csrf
                             <input type="hidden" name="feature_key" value="{{ $key }}">
-                            <button name="action" value="clear" class="btn btn-sm btn-outline-danger" title="Clear override, fall back to plan default">×</button>
+                            <button name="action" value="clear" class="btn btn-sm btn-outline-danger" title="Clear override, fall back to plan default" @disabled(! $canEditTenant)>×</button>
                         </form>
                     </div>
                 </td>
@@ -170,7 +174,9 @@
     </table></div></div>
 
 @elseif($tab === 'lifecycle')
-    @php($isSuper = auth()->user()->isSuperadmin())
+    @php($isSuper = auth()->user()->hasPanelPermission('tenants', 'edit'))
+    @php($canBilling = auth()->user()->hasPanelPermission('billing', 'create'))
+    @php($canDeleteTenant = auth()->user()->hasPanelPermission('tenants', 'delete'))
 
     {{-- Row 1: entitlement basics --}}
     <div class="row g-3 mb-3">
@@ -270,7 +276,7 @@
                     <div class="col-6"><input name="reference_number" class="form-control form-control-sm" placeholder="Reference / UTR" required></div>
                     <div class="col-6"><input name="payment_date" type="date" class="form-control form-control-sm" value="{{ date('Y-m-d') }}" required></div>
                     <div class="col-8"><input name="new_end_date" type="date" class="form-control form-control-sm" title="Extend subscription to" required></div>
-                    <div class="col-4"><button class="btn btn-sm btn-primary w-100">Renew</button></div>
+                    <div class="col-4"><button class="btn btn-sm btn-primary w-100" {{ $canBilling ? '' : 'disabled' }}>Renew</button></div>
                 </form>
                 <p class="text-secondary small mt-2 mb-0">Just changing modules, not the term? Use the <strong>Edit modules</strong> card below — no payment needed.</p>
             </div></div>
@@ -291,7 +297,7 @@
                         <div class="col-6"><input name="reference_number" class="form-control form-control-sm" placeholder="Reference" required></div>
                         <div class="col-6"><input name="payment_date" type="date" class="form-control form-control-sm" value="{{ date('Y-m-d') }}" required></div>
                         <div class="col-8"><input name="end_date" type="date" class="form-control form-control-sm" title="Paid-until date" required></div>
-                        <div class="col-4"><button class="btn btn-sm btn-success w-100">Convert</button></div>
+                        <div class="col-4"><button class="btn btn-sm btn-success w-100" {{ $canBilling ? '' : 'disabled' }}>Convert</button></div>
                     </form>
                 </div></div>
             </div>
@@ -348,11 +354,11 @@
                     <p class="small">Deletion requested {{ $tenant->deletion_requested_at->format('d M Y') }} — executes
                         {{ $tenant->deletion_requested_at->addDays($graceDays)->format('d M Y') }}.</p>
                     <form method="POST" action="{{ route('tenants.cancel-deletion', $tenant) }}">@csrf
-                        <button class="btn btn-sm btn-outline-secondary" {{ $isSuper ? '' : 'disabled' }}>Cancel deletion</button></form>
+                        <button class="btn btn-sm btn-outline-secondary" {{ $canDeleteTenant ? '' : 'disabled' }}>Cancel deletion</button></form>
                 @else
                     <form method="POST" action="{{ route('tenants.request-deletion', $tenant) }}" class="d-flex gap-2">@csrf
                         <input name="reason" class="form-control form-control-sm" placeholder="Reason for deletion" required>
-                        <button class="btn btn-sm btn-outline-danger" {{ $isSuper ? '' : 'disabled' }}>Request deletion</button>
+                        <button class="btn btn-sm btn-outline-danger" {{ $canDeleteTenant ? '' : 'disabled' }}>Request deletion</button>
                     </form>
                     <p class="text-secondary small mt-2 mb-0">{{ $graceDays }}-day grace period. Then PII is anonymised and the tenant soft-deleted. Audit log is kept.</p>
                 @endif
@@ -361,7 +367,7 @@
     </div>
 
 @elseif($tab === 'users')
-    @php($canImpersonateUsers = in_array(auth()->user()->role, ['superadmin', 'support'], true))
+    @php($canImpersonateUsers = auth()->user()->hasPanelPermission('impersonation', 'create'))
     <p class="text-secondary small mb-2">@if($canImpersonateUsers)Click an active user's name to impersonate them and open their HRM dashboard.@endif</p>
     <div class="card"><div class="table-responsive"><table class="table mb-0">
         <thead><tr><th style="width:2.6rem">Sr. No.</th><th>Name</th><th>Email</th><th>Role</th><th>Emp ID</th><th>Status</th></tr></thead>
@@ -402,7 +408,7 @@
             </select></div>
             <div class="col-md-2"><input name="reference_number" class="form-control form-control-sm" placeholder="Reference #" required></div>
             <div class="col-md-2"><input name="payment_date" type="date" class="form-control form-control-sm" value="{{ date('Y-m-d') }}" required></div>
-            <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Save</button></div>
+            <div class="col-md-2"><button class="btn btn-sm btn-primary w-100" @disabled(! auth()->user()->hasPanelPermission('billing', 'create'))>Save</button></div>
             <div class="col-12"><input name="notes" class="form-control form-control-sm" placeholder="Notes (optional)"></div>
         </form>
     </div>
@@ -421,7 +427,7 @@
     </table></div></div>
 
 @elseif($tab === 'roles')
-    @php($isSuper = auth()->user()->isSuperadmin())
+    @php($isSuper = auth()->user()->hasPanelPermission('tenants', 'edit'))
     <p class="text-secondary small">Roles &amp; the permission matrix for this tenant. System roles
         (<code>admin / hr / manager / employee</code>) are locked. The HRM reads these via
         <code>role_permissions</code> once its users carry a <code>role_id</code>.</p>
@@ -514,7 +520,7 @@
     </script>
 
 @elseif($tab === 'support')
-    @php($canImpersonate = in_array(auth()->user()->role, ['superadmin','support'], true))
+    @php($canImpersonate = auth()->user()->hasPanelPermission('impersonation', 'create'))
     <div class="row g-3">
         <div class="col-lg-6">
             <div class="card mb-3"><div class="card-header bg-white fw-semibold"><i class="bi bi-person-badge me-1 text-primary"></i> Impersonate a tenant user</div><div class="card-body">

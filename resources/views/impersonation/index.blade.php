@@ -2,7 +2,7 @@
 @section('title', 'Impersonation')
 
 @section('content')
-@php($canImpersonate = in_array(auth()->user()->role, ['superadmin', 'support'], true))
+@php($canImpersonate = auth()->user()->hasPanelPermission('impersonation', 'create'))
 <style>
     .im-wrap { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     .im-head { padding: .55rem .9rem; background: #fff; border: 1px solid #e5e7eb; border-radius: .5rem; margin-bottom: .75rem; }

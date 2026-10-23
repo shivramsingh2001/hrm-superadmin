@@ -13,9 +13,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * Manage the Super Admin Panel's own users (Phase 1 — see the "Users & Custom
  * Roles" plan). The user form shows a single "Role" dropdown (every SuperAdminRole
- * row, including the 3 seeded system ones); super_admins.role — still a DB ENUM
- * everything else's access control runs on — is derived from the chosen role's
- * base_role, not entered directly.
+ * row, including the 3 seeded system ones). Access comes from that role's
+ * permission ticks; super_admins.role is copied from the role's optional
+ * base_role (access tier) and only "superadmin" changes access (= everything).
  */
 class SuperAdminUserController extends Controller
 {
@@ -84,6 +84,9 @@ class SuperAdminUserController extends Controller
     /** Activate/deactivate — blocked if this would leave zero active superadmins. */
     public function toggle(Request $request, SuperAdmin $superadmin)
     {
+        if ($superadmin->isSuperadmin() && ! $request->user()->isSuperadmin()) {
+            return back()->with('error', 'Only a superadmin can enable or disable a superadmin.');
+        }
         if ($superadmin->is_active && $superadmin->role === 'superadmin') {
             $otherActiveSuperadmins = SuperAdmin::where('role', 'superadmin')
                 ->where('is_active', true)->where('id', '!=', $superadmin->id)->exists();
@@ -100,8 +103,11 @@ class SuperAdminUserController extends Controller
     }
 
     /** Clear TOTP so the user re-enrols at next sign-in (UI equivalent of the superadmin:reset-totp command). */
-    public function resetTotp(SuperAdmin $superadmin)
+    public function resetTotp(Request $request, SuperAdmin $superadmin)
     {
+        if ($superadmin->isSuperadmin() && ! $request->user()->isSuperadmin()) {
+            return back()->with('error', "Only a superadmin can reset a superadmin's 2FA.");
+        }
         $superadmin->forceFill(['totp_secret' => null, 'totp_enabled_at' => null])->save();
         AuditLogger::record('superadmin_user.totp_reset', 'super_admins', $superadmin->id, null, null);
 
@@ -120,9 +126,21 @@ class SuperAdminUserController extends Controller
             'role_id' => ['required', 'integer', 'exists:sa_roles,id'],
         ]);
 
+        // The access tier is optional — access comes from the role's permission
+        // ticks; only the Superadmin tier means "everything".
         $role = SuperAdminRole::find($data['role_id']);
-        if (! $role->base_role) {
-            throw ValidationException::withMessages(['role_id' => "'{$role->name}' has no access tier set yet — edit it on the Roles page first."]);
+        $actor = $request->user();
+        if (! $actor->isSuperadmin()) {
+            if ($role->base_role === 'superadmin' || $user?->isSuperadmin()) {
+                throw ValidationException::withMessages(['role_id' => 'Only a superadmin can give the Superadmin role or change a superadmin.']);
+            }
+            if ($user && $user->id === $actor->id && (int) $data['role_id'] !== (int) $user->role_id) {
+                throw ValidationException::withMessages(['role_id' => 'You cannot change your own role.']);
+            }
+        }
+        if ($user?->isSuperadmin() && $user->is_active && $role->base_role !== 'superadmin'
+            && ! SuperAdmin::where('role', 'superadmin')->where('is_active', true)->where('id', '!=', $user->id)->exists()) {
+            throw ValidationException::withMessages(['role_id' => 'This is the last active superadmin — give another user the Superadmin role first.']);
         }
         $data['role'] = $role->base_role;
         $data['is_active'] = $request->boolean('is_active');
