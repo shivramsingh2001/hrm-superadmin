@@ -42,15 +42,19 @@
             <h2>Tenants</h2>
             <span class="sub">{{ $tenants->total() }} total · {{ $activeCount }} active</span>
         </div>
-        @if($isSuper)
-            <div class="text-end">
+        <div class="text-end">
+            <a href="{{ route('tenants.export', request()->only('search', 'status', 'plan_id')) }}" class="btn btn-sm btn-outline-secondary"
+               title="Download company information for the tenants in this list (opens in Excel)">
+                <i class="bi bi-download"></i> Export Excel
+            </a>
+            @if($isSuper)
                 <button type="button" class="btn btn-sm btn-primary"
                         data-tenant-url="{{ route('tenants.create') }}?drawer=1" data-tenant-title="Create tenant">
                     <i class="bi bi-plus-lg"></i> Create Tenant
                 </button>
                 <div class="new-hint">Provision a new company on the platform.</div>
-            </div>
-        @endif
+            @endif
+        </div>
     </div>
 
     <div class="tenants-filters">

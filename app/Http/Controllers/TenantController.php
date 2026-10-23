@@ -30,18 +30,7 @@ class TenantController extends Controller
 
     public function index(Request $request)
     {
-        $q = Tenant::query()
-            ->when($request->input('search'), function ($w, $s) {
-                $w->where(fn ($x) => $x->where('company_name', 'like', "%{$s}%")
-                    ->orWhere('subdomain', 'like', "%{$s}%")
-                    ->orWhere('email', 'like', "%{$s}%")
-                    ->orWhere('phone', 'like', "%{$s}%"));
-            })
-            ->when($request->input('status'), fn ($w, $s) => $w->where('status', $s))
-            ->when($request->input('plan_id'), fn ($w, $s) => $w->where('subscription_plan_id', $s))
-            ->orderBy('company_name');
-
-        $tenants = $q->paginate(20)->withQueryString();
+        $tenants = $this->filteredTenants($request)->paginate(20)->withQueryString();
 
         $headcounts = User::selectRaw('tenant_id, count(*) c')->groupBy('tenant_id')->pluck('c', 'tenant_id');
         $allPlans = SubscriptionPlan::orderBy('sort_order')->get();
@@ -56,6 +45,72 @@ class TenantController extends Controller
         return view('tenants.index', compact('tenants', 'headcounts', 'plans', 'allPlans', 'primaryAdmins'));
     }
 
+    /** Tenant list search / status / plan filters — shared by the list and its export. */
+    private function filteredTenants(Request $request)
+    {
+        return Tenant::query()
+            ->when($request->input('search'), function ($w, $s) {
+                $w->where(fn ($x) => $x->where('company_name', 'like', "%{$s}%")
+                    ->orWhere('subdomain', 'like', "%{$s}%")
+                    ->orWhere('email', 'like', "%{$s}%")
+                    ->orWhere('phone', 'like', "%{$s}%"));
+            })
+            ->when($request->input('status'), fn ($w, $s) => $w->where('status', $s))
+            ->when($request->input('plan_id'), fn ($w, $s) => $w->where('subscription_plan_id', $s))
+            ->orderBy('company_name');
+    }
+
+    /** Company information (one row per tenant, current list filters) as a CSV that opens in Excel. */
+    public function export(Request $request)
+    {
+        $tenants = $this->filteredTenants($request)->with('company')->limit(10000)->get();
+        $ids = $tenants->pluck('id');
+
+        $plans = SubscriptionPlan::pluck('name', 'id');
+        $headcounts = User::whereIn('tenant_id', $ids)->selectRaw('tenant_id, count(*) c')->groupBy('tenant_id')->pluck('c', 'tenant_id');
+        $activeCounts = User::whereIn('tenant_id', $ids)->where('status', '1')->selectRaw('tenant_id, count(*) c')->groupBy('tenant_id')->pluck('c', 'tenant_id');
+        $admins = User::where('role', 'admin')->where('status', '1')->whereIn('tenant_id', $ids)
+            ->orderBy('id')->get(['tenant_id', 'name', 'email', 'contact'])
+            ->groupBy('tenant_id')->map(fn ($g) => $g->first());
+        $subs = TenantSubscription::active()->whereIn('tenant_id', $ids)->get()
+            ->groupBy('tenant_id')->map(fn ($g) => $g->first());
+
+        AuditLogger::record('tenants.exported', 'tenants', null, null,
+            ['count' => $tenants->count(), 'filters' => $request->only('search', 'status', 'plan_id')]);
+
+        $date = fn ($d) => $d ? Carbon::parse($d)->format('d-m-Y') : '';
+
+        return response()->streamDownload(function () use ($tenants, $plans, $headcounts, $activeCounts, $admins, $subs, $date) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel shows non-English names correctly
+            fputcsv($out, ['Tenant ID', 'Company Name', 'Display Name', 'Legal Name', 'Status', 'Plan',
+                'Subscription Status', 'Subscription Start', 'Subscription End', 'Trial Ends',
+                'Max Employees', 'Total Employees', 'Active Employees', 'Field Tracking Seats',
+                'Company Email', 'Company Phone', 'Website', 'Subdomain', 'Custom Domain',
+                'Address', 'City', 'State', 'Country', 'Pincode', 'GST Number', 'PAN Number',
+                'Timezone', 'Currency', 'Admin Name', 'Admin Email', 'Admin Phone', 'Created On']);
+            foreach ($tenants as $t) {
+                $c = $t->company;
+                $sub = $subs->get($t->id);
+                $admin = $admins->get($t->id);
+                fputcsv($out, [
+                    $t->id, $t->company_name, $t->display_name, $c?->legal_name, ucfirst((string) $t->status),
+                    $plans[$sub?->plan_id ?? $t->subscription_plan_id] ?? $t->subscription_plan,
+                    $sub ? ucfirst((string) $sub->status) : '', $date($sub?->start_date), $date($sub?->end_date),
+                    $date($sub?->trial_ends_at ?? $t->trial_ends_at),
+                    $sub?->max_employees_override ?? $t->max_employees, $headcounts[$t->id] ?? 0, $activeCounts[$t->id] ?? 0,
+                    $t->field_tracking_enabled ? (int) $t->field_tracking_seats : 0,
+                    $t->email ?: $c?->email, $t->phone ?: $c?->phone, $c?->website, $t->subdomain, $t->custom_domain ?: $c?->custom_domain,
+                    trim(preg_replace('/\s+/', ' ', (string) ($t->address ?: $c?->address))),
+                    $t->city ?: $c?->city, $t->state ?: $c?->state, $t->country ?: $c?->country, $t->pincode ?: $c?->pincode,
+                    $t->gst_number ?: $c?->gstnumber, $t->pan_number ?: $c?->pannumber,
+                    $t->timezone ?: $c?->timezone, $t->currency ?: $c?->currency,
+                    $admin?->name, $admin?->email, $admin?->contact, $date($t->created_at),
+                ]);
+            }
+            fclose($out);
+        }, 'companies-' . now()->format('Ymd-His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
     public function show(Request $request, Tenant $tenant)
     {
         $tab = $request->input('tab', 'overview');

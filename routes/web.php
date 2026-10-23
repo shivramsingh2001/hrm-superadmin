@@ -65,6 +65,7 @@ Route::middleware('auth')->group(function () {
 
     // Tenants
     Route::get('/tenants', [TenantController::class, 'index'])->name('tenants.index');
+    Route::get('/tenants/export', [TenantController::class, 'export'])->name('tenants.export');
     Route::get('/tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
     Route::post('/tenants/{tenant}/features', [TenantController::class, 'updateFeature'])->name('tenants.features');
     Route::post('/tenants/{tenant}/payments', [TenantController::class, 'recordPayment'])->name('tenants.payments');
