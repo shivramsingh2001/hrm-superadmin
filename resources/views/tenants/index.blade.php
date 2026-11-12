@@ -95,7 +95,7 @@
                 <tr>
                     <th class="sr">Sr. No.</th>
                     <th>Company</th>
-                    <th>Company code</th>
+                    {{-- <th>Company code</th> --}}{{-- hidden 2026-11-12 on request; code still shown on the company page --}}
                     <th>Email</th>
                     <th>Contact no.</th>
                     <th>Plan</th>
@@ -128,7 +128,7 @@
                             @endif
                         </div>
                     </td>
-                    <td><code>{{ $t->subdomain }}</code></td>
+                    {{-- <td><code>{{ $t->subdomain }}</code></td> --}}
                     <td class="text-secondary">{{ $t->email }}</td>
                     <td class="text-secondary">{{ $t->phone ?: '—' }}</td>
                     <td><span class="plan-badge">{{ $plans[$t->subscription_plan_id] ?? $t->subscription_plan ?? '—' }}</span></td>
@@ -148,7 +148,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="10" class="text-secondary">No tenants match.</td></tr>
+                <tr><td colspan="9" class="text-secondary">No tenants match.</td></tr>
             @endforelse
             </tbody>
         </table>
