@@ -1,6 +1,14 @@
 @extends('layouts.app')
 @section('title', 'Broadcast Notifications')
 
+@section('page-actions')
+    @if (auth()->user()->hasPanelPermission('broadcasts', 'create'))
+                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="offcanvas" data-bs-target="#sendBroadcastDrawer">
+                    <i class="bi bi-send"></i> Send Broadcast
+                </button>
+    @endif
+@endsection
+
 @section('content')
 @php($canSend = auth()->user()->hasPanelPermission('broadcasts', 'create'))
 <style>
@@ -50,9 +58,6 @@
     .bc-stat-value { font-size: 1.05rem; font-weight: 700; color: #111827; line-height: 1.1; }
     .bc-stat-label { font-size: .58rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #9ca3af; margin-top: .1rem; }
 
-    .bc-head { display: flex; align-items: center; justify-content: space-between;
-        padding: .55rem .9rem; background: #fff; border: 1px solid #e5e7eb; border-radius: .5rem; margin-bottom: .75rem; }
-    .bc-head h2 { font-size: .92rem; font-weight: 600; margin: 0; color: #1f2937; }
 
     /* ==================== Filter bar ==================== */
     .bc-filter-bar { background: #fff; border: 1px solid #e5e7eb; border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .75rem; }
@@ -89,17 +94,6 @@
     .bc-submit-bar { display: flex; align-items: center; justify-content: space-between; }
 </style>
 
-<div class="bc-head">
-    <div>
-        <h2>Broadcast Notifications</h2>
-        <span class="text-secondary" style="font-size:.72rem;">Targeted messages to superadmin staff, tenant admins/managers, tenant employees, selected tenants, or everyone.</span>
-    </div>
-    @if ($canSend)
-        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="offcanvas" data-bs-target="#sendBroadcastDrawer">
-            <i class="bi bi-send"></i> Send Broadcast
-        </button>
-    @endif
-</div>
 
 <!-- Stats Cards -->
 <div class="row g-2 mb-3">
@@ -197,8 +191,9 @@
         @endforelse
         </tbody>
     </table>
-</div></div>
-<div class="mt-3">{{ $broadcasts->links() }}</div>
+</div>
+    @if ($broadcasts->hasPages())<div class="sa-pager">{{ $broadcasts->links() }}</div>@endif
+</div>
 
 @include('broadcast._send-drawer')
 @endsection

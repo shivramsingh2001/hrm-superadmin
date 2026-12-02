@@ -34,21 +34,12 @@
 </style>
 
 <div class="plans-wrap">
-    <div class="plans-head">
-        <div>
-            <h2>Subscription Plans</h2>
-            <span class="sub">{{ $plans->count() }} total · {{ $activeCount }} active</span>
-        </div>
-        @if($canCreate)
-            <div class="text-end">
-                <button type="button" class="btn btn-sm btn-primary"
-                        data-plan-url="{{ route('plans.create') }}?drawer=1" data-plan-title="New plan">
-                    <i class="bi bi-plus-lg"></i> New plan
-                </button>
-                <div class="new-hint">Pricing tier + the feature set new tenants inherit.</div>
-            </div>
-        @endif
-    </div>
+@section('page-actions')
+    @if($canCreate)
+        <button type="button" class="btn btn-sm btn-primary" title="Pricing tier + the feature set new tenants inherit"
+                data-plan-url="{{ route('plans.create') }}?drawer=1" data-plan-title="New plan"><i class="bi bi-plus-lg"></i> New plan</button>
+    @endif
+@endsection
 
     <div class="card rounded-top-0"><div class="table-responsive">
         <table class="table plans-table align-middle">

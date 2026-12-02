@@ -27,21 +27,12 @@
 </style>
 
 <div class="ft-wrap">
-    <div class="ft-head">
-        <div>
-            <h2>Feature Templates</h2>
-            <span class="sub">{{ $templates->total() }} template(s) — a named map of feature overrides you can push onto many tenants at once. Each application writes <code style="font-size:.68rem">tenant_feature_overrides</code> rows and busts the tenant's cache; one audit row records every tenant touched.</span>
-        </div>
-        @if($canCreate)
-            <div class="text-end">
-                <button type="button" class="btn btn-sm btn-primary"
-                        data-drawer-target="template" data-drawer-url="{{ route('feature-templates.create') }}?drawer=1" data-drawer-title="New template">
-                    <i class="bi bi-plus-lg"></i> New Template
-                </button>
-                <div class="new-hint">A reusable feature-override recipe you can apply in bulk.</div>
-            </div>
-        @endif
-    </div>
+@section('page-actions')
+    @if($canCreate)
+        <button type="button" class="btn btn-sm btn-primary" title="A reusable feature-override recipe you can apply in bulk"
+                data-drawer-target="template" data-drawer-url="{{ route('feature-templates.create') }}?drawer=1" data-drawer-title="New template"><i class="bi bi-plus-lg"></i> New Template</button>
+    @endif
+@endsection
 
     <div class="card"><div class="table-responsive">
         <table class="table ft-table align-middle mb-0">
@@ -89,8 +80,9 @@
             @endforelse
             </tbody>
         </table>
-    </div></div>
-    <div class="mt-3">{{ $templates->links() }}</div>
+    </div>
+        @if ($templates->hasPages())<div class="sa-pager">{{ $templates->links() }}</div>@endif
+    </div>
 </div>
 
 <div class="offcanvas offcanvas-end" tabindex="-1" id="templateDrawer" aria-labelledby="templateDrawerLabel" style="width:520px;max-width:96vw">

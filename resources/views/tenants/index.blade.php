@@ -38,25 +38,14 @@
 </style>
 
 <div class="tenants-wrap">
-    <div class="tenants-head">
-        <div>
-            <h2>Tenants</h2>
-            <span class="sub">{{ $tenants->total() }} total · {{ $activeCount }} active</span>
-        </div>
-        <div class="text-end">
-            <a href="{{ route('tenants.export', request()->only('search', 'status', 'plan_id')) }}" class="btn btn-sm btn-outline-secondary"
-               title="Download company information for the tenants in this list (opens in Excel)">
-                <i class="bi bi-download"></i> Export Excel
-            </a>
-            @if($isSuper)
-                <button type="button" class="btn btn-sm btn-primary"
-                        data-tenant-url="{{ route('tenants.create') }}?drawer=1" data-tenant-title="Create tenant">
-                    <i class="bi bi-plus-lg"></i> Create Tenant
-                </button>
-                <div class="new-hint">Provision a new company on the platform.</div>
-            @endif
-        </div>
-    </div>
+@section('page-actions')
+    <a href="{{ route('tenants.export', request()->only('search', 'status', 'plan_id')) }}" class="btn btn-sm btn-outline-secondary"
+       title="Download company information for the tenants in this list (opens in Excel)"><i class="bi bi-download"></i> Export Excel</a>
+    @if($isSuper)
+        <button type="button" class="btn btn-sm btn-primary" title="Provision a new company on the platform"
+                data-tenant-url="{{ route('tenants.create') }}?drawer=1" data-tenant-title="Create tenant"><i class="bi bi-plus-lg"></i> Create Tenant</button>
+    @endif
+@endsection
 
     <div class="tenants-filters">
         <form method="GET" class="row g-2 align-items-end">
@@ -152,8 +141,11 @@
             @endforelse
             </tbody>
         </table>
-    </div></div>
-    <div class="mt-3">{{ $tenants->links() }}</div>
+    </div>
+    @if($tenants->hasPages())
+        <div class="sa-pager">{{ $tenants->links() }}</div>
+    @endif
+    </div>
 </div>
 
 <div class="offcanvas offcanvas-end" tabindex="-1" id="tenantDrawer" aria-labelledby="tenantDrawerLabel"

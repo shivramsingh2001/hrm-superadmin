@@ -23,10 +23,6 @@
 </style>
 
 <div class="im-wrap">
-    <div class="im-head">
-        <h2>Impersonation</h2>
-        <span class="sub">{{ $sessions->total() }} session(s) · hard-expire after {{ config('platform.impersonation_ttl_minutes') }} minutes regardless of activity — every session is logged</span>
-    </div>
 
     <div class="card"><div class="table-responsive">
         <table class="table im-table align-middle mb-0">
@@ -79,7 +75,8 @@
             @endforelse
             </tbody>
         </table>
-    </div></div>
-    <div class="mt-3">{{ $sessions->links() }}</div>
+    </div>
+        @if ($sessions->hasPages())<div class="sa-pager">{{ $sessions->links() }}</div>@endif
+    </div>
 </div>
 @endsection

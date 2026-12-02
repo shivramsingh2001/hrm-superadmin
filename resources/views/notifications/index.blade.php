@@ -33,17 +33,13 @@
 </style>
 
 <div class="ntf-wrap">
-    <div class="ntf-head">
-        <div>
-            <h2>Notifications</h2>
-            <span class="sub">{{ $notifications->total() }} {{ $status ? $status : 'total' }} · {{ $unreadCount }} unread — enquiries, tenants, payments, security and broadcasts</span>
-        </div>
-        @if($unreadCount > 0)
-            <form method="POST" action="{{ route('notifications.read-all') }}" class="m-0">@csrf
-                <button class="btn btn-sm btn-primary"><i class="bi bi-check2-all"></i> Mark all read ({{ $unreadCount }})</button>
-            </form>
-        @endif
-    </div>
+@section('page-actions')
+    @if($unreadCount > 0)
+        <form method="POST" action="{{ route('notifications.read-all') }}">@csrf
+            <button class="btn btn-sm btn-primary"><i class="bi bi-check2-all"></i> Mark all read ({{ $unreadCount }})</button>
+        </form>
+    @endif
+@endsection
 
     <div class="ntf-tabs">
         <a href="{{ route('notifications.index') }}" class="{{ $status === null ? 'active' : '' }}">All</a>
@@ -76,8 +72,8 @@
         @empty
             <div class="ntf-empty"><i class="bi bi-bell-slash d-block fs-3 mb-2"></i>No notifications here.</div>
         @endforelse
+        @if ($notifications->hasPages())<div class="sa-pager">{{ $notifications->links() }}</div>@endif
     </div>
-    <div class="mt-3">{{ $notifications->links() }}</div>
 </div>
 @endsection
 

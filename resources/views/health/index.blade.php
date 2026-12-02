@@ -24,17 +24,13 @@
 </style>
 
 <div class="th-wrap">
-    <div class="th-head">
-        <div>
-            <h2>Tenant Health</h2>
-            <span class="sub">{{ $rows->total() }} tenant(s) · nightly snapshot — run <code style="font-size:.68rem">php artisan metrics:snapshot</code> to refresh</span>
-        </div>
-        <div class="th-sort">
-            @foreach(['stale'=>'At-risk first','utilisation'=>'Seat utilisation','logins'=>'Logins (30d)'] as $k => $label)
-                <a href="{{ route('health.index', ['sort' => $k]) }}" class="{{ $sort === $k ? 'active' : '' }}">{{ $label }}</a>
-            @endforeach
-        </div>
+@section('page-actions')
+    <div class="th-sort">
+        @foreach(['stale'=>'At-risk first','utilisation'=>'Seat utilisation','logins'=>'Logins (30d)'] as $k => $label)
+            <a href="{{ route('health.index', ['sort' => $k]) }}" class="{{ $sort === $k ? 'active' : '' }}">{{ $label }}</a>
+        @endforeach
     </div>
+@endsection
 
     <div class="card"><div class="table-responsive">
         <table class="table th-table align-middle mb-0">
@@ -65,7 +61,8 @@
             @endforelse
             </tbody>
         </table>
-    </div></div>
-    <div class="mt-3">{{ $rows->links() }}</div>
+    </div>
+        @if ($rows->hasPages())<div class="sa-pager">{{ $rows->links() }}</div>@endif
+    </div>
 </div>
 @endsection

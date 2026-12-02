@@ -23,15 +23,9 @@
 </style>
 
 <div class="al-wrap">
-    <div class="al-head">
-        <div>
-            <h2>Audit Logs</h2>
-            <span class="sub">{{ $logs->total() }} record(s)</span>
-        </div>
-        <a href="{{ route('audit-logs.export', request()->query()) }}" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-download"></i> Export CSV
-        </a>
-    </div>
+@section('page-actions')
+    <a href="{{ route('audit-logs.export', request()->query()) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i> Export CSV</a>
+@endsection
 
     <div class="al-filters">
         <form method="GET" class="row g-2 align-items-end">
@@ -90,7 +84,8 @@
             @endforelse
             </tbody>
         </table>
-    </div></div>
-    <div class="mt-3">{{ $logs->links() }}</div>
+    </div>
+        @if ($logs->hasPages())<div class="sa-pager">{{ $logs->links() }}</div>@endif
+    </div>
 </div>
 @endsection

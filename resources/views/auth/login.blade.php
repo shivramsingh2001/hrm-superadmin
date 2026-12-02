@@ -14,7 +14,9 @@
             --brand-1: #1e3a8a;
             --brand-2: #2563eb;
         }
-        html, body { height:100%; }
+        /* min-height (not height): on a tablet with the keyboard open the card grows past the screen and must scroll, not get cut off at the top. */
+        html { height:100%; }
+        body { min-height:100%; box-sizing:border-box; }
         body {
             margin:0;
             font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

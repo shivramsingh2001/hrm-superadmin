@@ -34,18 +34,9 @@
 
 @php($me = auth()->user())
 <div class="sr-wrap">
-    <div class="sr-head">
-        <div>
-            <h2>Panel Roles</h2>
-            <span class="sub">{{ $roles->count() }} role(s). A panel user sees and opens only the pages their role has ticked (View/Create/Edit/Delete per module). The access tier is optional — a role with the <b>Superadmin</b> tier always has everything.</span>
-        </div>
-        <div class="text-end">
-            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createRoleModal" @disabled(! $me->hasPanelPermission('roles', 'create'))>
-                <i class="bi bi-plus-lg"></i> New Role
-            </button>
-            <div class="new-hint">Name the role, then tick its permissions.</div>
-        </div>
-    </div>
+@section('page-actions')
+    <button type="button" class="btn btn-sm btn-primary" title="Name the role, then tick its permissions" data-bs-toggle="modal" data-bs-target="#createRoleModal" @disabled(! $me->hasPanelPermission('roles', 'create'))><i class="bi bi-plus-lg"></i> New Role</button>
+@endsection
 
     <div class="card"><div class="table-responsive">
         <table class="table sr-table align-middle mb-0">

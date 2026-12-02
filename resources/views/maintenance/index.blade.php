@@ -29,15 +29,12 @@
 </style>
 
 <div class="mm-wrap">
-    <div class="mm-head">
-        <div>
-            <h2>Maintenance Mode <span class="badge bg-{{ $badge[0] }} ms-1">{{ $badge[1] }}</span></h2>
-            <span class="sub">Puts the whole HRM (web panel + mobile app API) behind a maintenance screen. Mobile app reads <code>GET /api/maintenance</code>.</span>
-        </div>
-        @if($mode->updated_at)
-            <span class="sub">Last changed {{ \Illuminate\Support\Carbon::parse($mode->updated_at, $tz)->format('d M Y, h:i A') }}@if($mode->enabledBy) by {{ $mode->enabledBy->name }}@endif</span>
-        @endif
-    </div>
+@section('page-actions')
+    @if($mode->updated_at)
+        <span class="ph-note">Last changed {{ \Illuminate\Support\Carbon::parse($mode->updated_at, $tz)->format('d M Y, h:i A') }}@if($mode->enabledBy) by {{ $mode->enabledBy->name }}@endif</span>
+    @endif
+    <span class="badge bg-{{ $badge[0] }}">{{ $badge[1] }}</span>
+@endsection
 
     @if($state === 'live')
         <div class="mm-live">

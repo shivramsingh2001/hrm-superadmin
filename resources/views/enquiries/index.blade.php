@@ -33,20 +33,10 @@
 </style>
 
 <div class="enq-wrap">
-    <div class="enq-head">
-        <div>
-            <h2>Enquiries</h2>
-            <span class="sub">{{ $enquiries->total() }} total · {{ $newCount }} new</span>
-        </div>
-        <div class="d-flex gap-2">
-            <a href="{{ route('enquiries.export', request()->query()) }}" class="btn btn-sm btn-outline-secondary">
-                <i class="bi bi-download"></i> Export CSV
-            </a>
-            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="offcanvas" data-bs-target="#enqCreateDrawer" aria-controls="enqCreateDrawer">
-                <i class="bi bi-plus-lg"></i> New enquiry
-            </button>
-        </div>
-    </div>
+@section('page-actions')
+    <a href="{{ route('enquiries.export', request()->query()) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i> Export CSV</a>
+    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="offcanvas" data-bs-target="#enqCreateDrawer" aria-controls="enqCreateDrawer"><i class="bi bi-plus-lg"></i> New enquiry</button>
+@endsection
 
     <div class="enq-filters">
         <form method="GET" class="row g-2 align-items-end">
@@ -140,8 +130,9 @@
             @endforelse
             </tbody>
         </table>
-    </div></div>
-    <div class="mt-3">{{ $enquiries->links() }}</div>
+    </div>
+        @if ($enquiries->hasPages())<div class="sa-pager">{{ $enquiries->links() }}</div>@endif
+    </div>
 </div>
 
 @include('enquiries._create-drawer')

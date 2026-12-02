@@ -21,16 +21,12 @@
 </style>
 
 <div class="fr-wrap">
-    <div class="fr-head">
-        <div>
-            <h2>Feature Registry</h2>
-            <span class="sub">{{ $rows->count() }} of {{ count($config) }} config keys seeded · source of truth is <code style="font-size:.68rem">config/features.php</code></span>
-        </div>
-        @if($isSuper)
-            <form method="POST" action="{{ route('feature-registry.reseed') }}">@csrf
-                <button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Re-seed from config</button></form>
-        @endif
-    </div>
+@section('page-actions')
+    @if($isSuper)
+        <form method="POST" action="{{ route('feature-registry.reseed') }}">@csrf
+            <button class="btn btn-sm btn-outline-primary" title="Source of truth is config/features.php"><i class="bi bi-arrow-repeat"></i> Re-seed from config</button></form>
+    @endif
+@endsection
 
     @if(count($missing) || count($orphans))
         <div class="alert alert-warning py-2 small mb-3">

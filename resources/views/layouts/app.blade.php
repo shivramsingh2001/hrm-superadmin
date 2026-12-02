@@ -16,6 +16,16 @@
 
         /* ---- Sidebar: single light color family (no dark-panel + bright-accent split) ---- */
         .sa-sidebar { width:246px; height:100vh; overflow-y:auto; flex:none; background:#fff; border-right:1px solid #e5e7eb; }
+        /* Real visible height (100vh on tablets includes the browser toolbar, hiding the page bottom). */
+        @supports (height:100dvh) { .sa-shell, .sa-main, .sa-sidebar { height:100dvh; } }
+        /* Tablets / touch screens: the whole page scrolls normally; the sidebar stays put. */
+        @media (max-width:1199.98px), (pointer:coarse) {
+            body { overflow:auto; }
+            .sa-shell, .sa-main { height:auto !important; }
+            .sa-shell { min-height:100vh; align-items:flex-start; }
+            .sa-main { overflow:visible; }
+            .sa-sidebar { position:sticky; top:0; }
+        }
         .sa-sidebar .brand { display:flex; align-items:center; gap:.55rem; padding:.4rem .6rem 1rem; }
         .sa-sidebar .brand .mark { width:2rem; height:2rem; border-radius:.5rem; background:#eff6ff; color:#2563eb;
             display:inline-flex; align-items:center; justify-content:center; font-size:1rem; flex:none; }
@@ -52,6 +62,37 @@
         .logout-btn:hover { background:#fef2f2; border-color:#fecaca; color:#dc2626; }
 
         .card { border:1px solid #e5e7eb; }
+
+        /* ---- Page header (same design as the HRM app): title │ breadcrumb ........ actions ---- */
+        .sa-page-header { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; padding:10px 1.5rem; min-height:54px;
+            background:#fff; border-bottom:1px solid #e8edf5; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+        .sa-ph-left { display:flex; align-items:center; flex-wrap:wrap; row-gap:2px; min-width:0; }
+        .sa-ph-title { font-size:15px; font-weight:600; line-height:1.3; color:#1e293b; margin:0 10px 0 0; padding-right:12px;
+            border-right:1px solid #d6deea; white-space:nowrap; }
+        .sa-ph-crumbs { display:flex; flex-wrap:wrap; list-style:none; margin:0; padding:0; font-size:12px; font-weight:500; color:#64748b; }
+        .sa-ph-crumbs li + li::before { content:"›"; padding:0 .4rem; color:#94a3b8; }
+        .sa-ph-crumbs a { color:#475569; text-decoration:none; }
+        .sa-ph-crumbs a:hover { color:#2563eb; }
+        .sa-ph-crumbs li.active { font-weight:400; }
+        .sa-ph-actions { margin-left:auto; display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+        .sa-ph-actions .btn { height:32px; padding:0 14px; display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600;
+            line-height:1; border-radius:8px; white-space:nowrap; }
+        .sa-ph-actions .btn i { font-size:13px; }
+        .sa-ph-actions form { margin:0; }
+        .sa-ph-actions .ph-note { font-size:.72rem; color:#6b7280; }
+
+        /* ---- Pagination: white strip attached to the bottom of the list card; white buttons, current page outlined blue ---- */
+        .sa-pager { background:#fff; border-top:1px solid #e5e7eb; padding:.55rem .9rem; border-radius:0 0 .5rem .5rem; }
+        .sa-pager nav > div { align-items:center; }
+        .sa-pager p.small { margin:0; font-size:.74rem; }
+        .sa-pager .pagination { margin:0; --bs-pagination-font-size:.78rem; --bs-pagination-padding-x:.6rem; --bs-pagination-padding-y:.25rem;
+            --bs-pagination-bg:#fff; --bs-pagination-color:#374151; --bs-pagination-border-color:#e5e7eb;
+            --bs-pagination-hover-bg:#f3f4f6; --bs-pagination-hover-color:#111827; --bs-pagination-hover-border-color:#e5e7eb;
+            --bs-pagination-active-bg:#fff; --bs-pagination-active-color:#2563eb; --bs-pagination-active-border-color:#2563eb;
+            --bs-pagination-disabled-bg:#fff; --bs-pagination-disabled-color:#c4c8ce; --bs-pagination-disabled-border-color:#e5e7eb;
+            --bs-pagination-focus-box-shadow:0 0 0 .15rem rgba(37,99,235,.2); }
+        .sa-pager .page-item.active .page-link { font-weight:600; z-index:3; }
+        @media (max-width:575.98px) { .sa-page-header { padding:10px 1rem; } .sa-ph-actions { margin-left:0; } }
 
         /* Notification bell dropdown */
         .sa-bell-badge { position:absolute; top:-3px; right:-4px; min-width:16px; height:16px; padding:0 4px; border-radius:999px;
@@ -106,15 +147,9 @@
 
     <div class="sa-main">
         <header class="sa-header d-flex align-items-center justify-content-between">
-            <div>
-                <div class="title">@yield('title', 'Super Admin')</div>
-                @hasSection('subtitle')<div class="subtitle">@yield('subtitle')</div>@endif
-            </div>
+            {{-- The page title lives in the page header bar below, not in this top bar --}}
+            <div></div>
             <div class="d-flex align-items-center gap-2">
-                {{-- Page-specific header controls (e.g. the dashboard's period filter) --}}
-                @hasSection('header-actions')
-                    <div class="d-flex align-items-center gap-2 pe-2 me-1 border-end">@yield('header-actions')</div>
-                @endif
                 {{-- Notification bell — dropdown like the HRM app: latest 10, mark read, mark all read, View all --}}
                 <div class="dropdown" id="saBell">
                     <button type="button" class="icon-btn position-relative border-0" data-bs-toggle="dropdown" data-bs-auto-close="outside"
@@ -135,7 +170,7 @@
                     <span class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
                     <div>
                         <div class="user-name">{{ auth()->user()->name }}</div>
-                        <span class="role-badge role-badge-{{ auth()->user()->role ?: 'custom' }}">{{ auth()->user()->panelRole?->name ?? auth()->user()->role }}</span>
+                        {{-- hidden on request 2026-12-02: <span class="role-badge role-badge-{{ auth()->user()->role ?: 'custom' }}">{{ auth()->user()->panelRole?->name ?? auth()->user()->role }}</span> --}}
                     </div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">@csrf
@@ -143,6 +178,28 @@
                 </form>
             </div>
         </header>
+
+        {{-- Page header on every page (same design as the HRM app): title │ Home › crumbs › title ........ actions.
+             A page sets: title (required), page-title (header text when it differs from the browser-tab title),
+             crumbs (extra <li> items between Home and the title), page-actions (buttons on the right). --}}
+        @php($phTitle = View::hasSection('page-title') ? View::yieldContent('page-title') : View::yieldContent('title', 'Super Admin'))
+        <div class="sa-page-header">
+            <div class="sa-ph-left">
+                <h5 class="sa-ph-title">{{ $phTitle }}</h5>
+                <ol class="sa-ph-crumbs">
+                    @if (request()->routeIs('dashboard'))
+                        <li class="active">Home</li>
+                    @else
+                        <li><a href="{{ route('dashboard') }}">Home</a></li>
+                        @yield('crumbs')
+                        <li class="active">{{ $phTitle }}</li>
+                    @endif
+                </ol>
+            </div>
+            @if (View::hasSection('page-actions') || View::hasSection('header-actions'))
+                <div class="sa-ph-actions">@yield('header-actions')@yield('page-actions')</div>
+            @endif
+        </div>
 
         <main class="p-4">
             @if(session('error'))<div class="alert alert-danger py-2">{{ session('error') }}</div>@endif

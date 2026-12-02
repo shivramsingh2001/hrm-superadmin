@@ -1,6 +1,8 @@
 @extends('layouts.app')
 @section('title', $inquiry->company_name)
 
+@section('crumbs')<li><a href="{{ route('enquiries.index') }}">Enquiries</a></li>@endsection
+
 @section('content')
 <style>
     .eq-wrap { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }

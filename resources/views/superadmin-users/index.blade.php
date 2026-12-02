@@ -28,19 +28,10 @@
 </style>
 
 <div class="su-wrap">
-    <div class="su-head">
-        <div>
-            <h2>Panel Users</h2>
-            <span class="sub">{{ $users->total() }} user(s) with access to this Super Admin Panel</span>
-        </div>
-        <div class="text-end">
-            <button type="button" class="btn btn-sm btn-primary"
-                    data-drawer-url="{{ route('superadmin-users.create') }}?drawer=1" data-drawer-title="New panel user">
-                <i class="bi bi-plus-lg"></i> New User
-            </button>
-            <div class="new-hint">Create a login for someone who needs access to this panel.</div>
-        </div>
-    </div>
+@section('page-actions')
+    <button type="button" class="btn btn-sm btn-primary" title="Create a login for someone who needs access to this panel"
+            data-drawer-url="{{ route('superadmin-users.create') }}?drawer=1" data-drawer-title="New panel user"><i class="bi bi-plus-lg"></i> New User</button>
+@endsection
 
     <div class="su-filters">
         <form method="GET" class="row g-2 align-items-end">
@@ -117,8 +108,9 @@
             @endforelse
             </tbody>
         </table>
-    </div></div>
-    <div class="mt-3">{{ $users->links() }}</div>
+    </div>
+        @if ($users->hasPages())<div class="sa-pager">{{ $users->links() }}</div>@endif
+    </div>
 </div>
 
 <div class="offcanvas offcanvas-end" tabindex="-1" id="userDrawer" aria-labelledby="userDrawerLabel" style="width:520px;max-width:96vw">

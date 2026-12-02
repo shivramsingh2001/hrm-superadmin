@@ -1,6 +1,8 @@
 @extends('layouts.app')
 @section('title', $tenant->company_name)
 
+@section('crumbs')<li><a href="{{ route('tenants.index') }}">Tenants</a></li>@endsection
+
 @section('content')
 @if(session('provision_admin_password'))
     <div class="alert alert-success">
@@ -393,8 +395,9 @@
             <tr><td colspan="6" class="text-secondary">No users.</td></tr>
         @endforelse
         </tbody>
-    </table></div></div>
-    <div class="mt-3">{{ $users->links() }}</div>
+    </table></div>
+        @if ($users->hasPages())<div class="sa-pager">{{ $users->links() }}</div>@endif
+    </div>
 
 @elseif($tab === 'billing')
     <div class="card mb-3"><div class="card-header bg-white fw-semibold">Record a payment</div><div class="card-body">
@@ -626,8 +629,9 @@
             <tr><td colspan="6" class="text-secondary text-center py-3"><i class="bi bi-inbox"></i> {{ $auditQuery !== '' ? 'No audit entries match your search.' : 'No audit entries.' }}</td></tr>
         @endforelse
         </tbody>
-    </table></div></div>
-    <div class="mt-3">{{ $logs->links() }}</div>
+    </table></div>
+        @if ($logs->hasPages())<div class="sa-pager">{{ $logs->links() }}</div>@endif
+    </div>
 @endif
 </div>
 

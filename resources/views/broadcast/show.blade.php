@@ -1,6 +1,8 @@
 @extends('layouts.app')
 @section('title', 'Broadcast Details')
 
+@section('crumbs')<li><a href="{{ route('broadcast.index') }}">Broadcasts</a></li>@endsection
+
 @section('content')
 <style>
     .bc-detail-card { background: #fff; border: 1px solid #e5e7eb; border-radius: .5rem; padding: 1.1rem 1.3rem; margin-bottom: 1rem; }
