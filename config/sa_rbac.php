@@ -20,6 +20,7 @@ return [
         'broadcasts' => 'Broadcast Notifications',
         'impersonation' => 'Impersonation',
         'maintenance' => 'Maintenance Mode',
+        'daily_summary_email' => 'Daily Summary Email',
         'tenant_health' => 'Tenant Health',
         'audit_logs' => 'Audit Logs',
         'api_console' => 'API Console',
@@ -40,6 +41,7 @@ return [
         'broadcasts' => 'Create = send a broadcast',
         'impersonation' => 'Create = log in as a tenant admin',
         'maintenance' => 'Edit = switch maintenance on/off',
+        'daily_summary_email' => 'Edit = global and per-company on/off · Create = send a test email',
         'users' => 'Edit includes enable/disable and reset 2FA',
     ],
 
@@ -54,6 +56,7 @@ return [
         ['route' => 'broadcast.index', 'active' => 'broadcast.', 'icon' => 'bi-broadcast', 'label' => 'Broadcast Notifications', 'module' => 'broadcasts'],
         ['route' => 'impersonation.index', 'active' => 'impersonation.', 'icon' => 'bi-person-badge', 'label' => 'Impersonation', 'module' => 'impersonation'],
         ['route' => 'maintenance.index', 'active' => 'maintenance.', 'icon' => 'bi-cone-striped', 'label' => 'Maintenance Mode', 'module' => 'maintenance'],
+        ['route' => 'daily-summary-email.index', 'active' => 'daily-summary-email.', 'icon' => 'bi-envelope-paper', 'label' => 'Daily Summary Email', 'module' => 'daily_summary_email'],
         ['route' => 'health.index', 'active' => 'health.', 'icon' => 'bi-heart-pulse', 'label' => 'Tenant Health', 'module' => 'tenant_health'],
         ['route' => 'audit-logs.index', 'active' => 'audit-logs.', 'icon' => 'bi-journal-text', 'label' => 'Audit Logs', 'module' => 'audit_logs'],
         ['route' => 'api-console', 'active' => 'api-console', 'icon' => 'bi-terminal', 'label' => 'API Console', 'module' => 'api_console'],

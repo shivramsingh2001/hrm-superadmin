@@ -160,6 +160,18 @@ Route::middleware('auth')->group(function () {
         Route::post('/maintenance/disable', [\App\Http\Controllers\MaintenanceController::class, 'disable'])->name('maintenance.disable');
     });
 
+    // Daily attendance summary email (HRM sends it; the panel owns the global / per-company switches).
+    Route::middleware('sa_perm:daily_summary_email,view')->group(function () {
+        Route::get('/daily-summary-email', [\App\Http\Controllers\DailySummaryEmailController::class, 'index'])->name('daily-summary-email.index');
+        Route::get('/daily-summary-email/history', [\App\Http\Controllers\DailySummaryEmailController::class, 'history'])->name('daily-summary-email.history');
+    });
+    Route::middleware('sa_perm:daily_summary_email,edit')->group(function () {
+        Route::post('/daily-summary-email/global', [\App\Http\Controllers\DailySummaryEmailController::class, 'toggleGlobal'])->name('daily-summary-email.global');
+        Route::post('/daily-summary-email/tenants/{tenant}', [\App\Http\Controllers\DailySummaryEmailController::class, 'toggleCompany'])->name('daily-summary-email.company');
+    });
+    Route::post('/daily-summary-email/tenants/{tenant}/test', [\App\Http\Controllers\DailySummaryEmailController::class, 'sendTest'])
+        ->middleware(['sa_perm:daily_summary_email,create', 'throttle:10,1'])->name('daily-summary-email.test');
+
     // Audit logs
     Route::middleware('sa_perm:audit_logs,view')->group(function () {
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');

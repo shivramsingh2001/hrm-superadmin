@@ -226,6 +226,26 @@
                 </form>
             </div></div>
         </div>
+
+        @if(auth()->user()->hasPanelPermission('daily_summary_email', 'view'))
+            @php($dse = (array) (($tenant->settings ?? [])['daily_summary_email'] ?? []))
+            @php($dseOn = (bool) ($dse['superadmin_enabled'] ?? true))
+            <div class="col-md-4">
+                <div class="card h-100"><div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                        <span>Daily summary email</span>
+                        <a href="{{ route('daily-summary-email.index', ['q' => $tenant->company_name]) }}" class="small text-decoration-none">History &amp; test</a>
+                    </div><div class="card-body small">
+                    <div class="mb-2 text-secondary">7-day attendance email every morning at {{ $dse['send_time'] ?? '09:00' }} to {{ $tenant->email ?: 'the company email' }}.
+                        Company's own switch: <strong>{{ ($dse['enabled'] ?? true) ? 'On' : 'Off' }}</strong>.</div>
+                    <form method="POST" action="{{ route('daily-summary-email.company', $tenant) }}">@csrf
+                        <input type="hidden" name="enabled" value="{{ $dseOn ? 0 : 1 }}">
+                        <button class="btn btn-sm {{ $dseOn ? 'btn-outline-danger' : 'btn-success' }}" @disabled(! auth()->user()->hasPanelPermission('daily_summary_email', 'edit'))>
+                            <i class="bi bi-power"></i> {{ $dseOn ? 'Turn off for this company' : 'Turn on for this company' }}
+                        </button>
+                    </form>
+                </div></div>
+            </div>
+        @endif
     </div>
 
     {{-- Row 2: term --}}
