@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Tenant;
 use App\Services\DailySummaryEmailService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * Daily Summary Email — superadmin control of the HRM's daily 7-day
@@ -19,14 +20,24 @@ class DailySummaryEmailController extends Controller
     {
         $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
+            'client' => ['nullable', 'in:active,inactive,all'],
             'state' => ['nullable', 'in:on,off,failed'],
         ]);
+        $ready = $this->service->ready();
+        $all = $ready ? $this->service->overview($request->input('q')) : collect();
+        $rows = $this->service->filterRows($all, $request->input('client'), $request->input('state'));
+
+        $perPage = 25;
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $paged = new LengthAwarePaginator($rows->forPage($page, $perPage)->values(), $rows->count(), $perPage, $page,
+            ['path' => $request->url(), 'query' => $request->query()]);
 
         return view('daily-summary-email.index', [
-            'ready' => $this->service->ready(),
+            'ready' => $ready,
             'globalEnabled' => $this->service->globalEnabled(),
-            'rows' => $this->service->ready() ? $this->service->overview($request->input('q'), $request->input('state')) : collect(),
-            'today' => $this->service->todayCounts(),
+            'rows' => $paged,
+            'stats' => $ready ? $this->service->stats($all) : [],
+            'client' => $request->input('client', 'active'),
         ]);
     }
 
@@ -70,7 +81,9 @@ class DailySummaryEmailController extends Controller
     {
         abort_unless($this->service->ready(), 404);
         $data = $request->validate(['email' => ['required', 'email:rfc', 'max:190']]);
-        $this->service->requestTest($tenant, $data['email']);
+        if (! $this->service->requestTest($tenant, $data['email'])) {
+            return back()->with('error', "{$tenant->company_name} is not an active company (suspended, or no running plan / trial) — emails are sent only to active companies.");
+        }
 
         return back()->with('success', "Test email for {$tenant->company_name} queued to {$data['email']} — it goes out within a minute. Check the history for the result.");
     }

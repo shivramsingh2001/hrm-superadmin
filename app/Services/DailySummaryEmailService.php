@@ -81,34 +81,61 @@ class DailySummaryEmailService
         return Carbon::now($tenant->timezone ?: config('app.timezone'))->subDay()->toDateString();
     }
 
-    /** Queue a test send of yesterday's email to one address; the HRM sends it within a minute. */
-    public function requestTest(Tenant $tenant, string $email): void
+    /**
+     * Tenant ids (of $ids) with a running subscription: active with no end
+     * date or one not passed yet, or a trial not ended yet. Same rule as the
+     * HRM's DailySummaryMailer::activeTenants().
+     *
+     * @return Collection<int,int>
+     */
+    private function liveSubscriptionIds(Collection $ids): Collection
     {
+        $today = now()->toDateString();
+
+        return DB::table('tenant_subscriptions')
+            ->whereIn('tenant_id', $ids)
+            ->where(fn ($q) => $q->where(fn ($a) => $a->where('status', 'active')->where(fn ($e) => $e->whereNull('end_date')->orWhereDate('end_date', '>=', $today)))
+                ->orWhere(fn ($a) => $a->where('status', 'trial')->where(fn ($e) => $e->whereNull('trial_ends_at')->orWhereDate('trial_ends_at', '>=', $today))))
+            ->pluck('tenant_id')->unique()->values();
+    }
+
+    /** Active client = tenant status active with a running subscription. Only these get emails. */
+    public function isActiveClient(Tenant $tenant): bool
+    {
+        return $tenant->status === 'active' && $this->liveSubscriptionIds(collect([$tenant->id]))->isNotEmpty();
+    }
+
+    /**
+     * Queue a test send of yesterday's email to one address; the HRM sends it
+     * within a minute. Refused (false) for a company that is not an active client.
+     */
+    public function requestTest(Tenant $tenant, string $email): bool
+    {
+        if (! $this->isActiveClient($tenant)) {
+            return false;
+        }
         DB::table(self::LOG_TABLE)->updateOrInsert(
             ['tenant_id' => $tenant->id, 'summary_date' => $this->defaultLastDay($tenant), 'trigger' => 'test'],
             ['status' => 'requested', 'recipients' => json_encode([strtolower($email)]), 'recipient_count' => 0,
                 'attempts' => 0, 'error' => null, 'sent_at' => null, 'updated_at' => now(), 'created_at' => now()],
         );
         AuditLogger::record('daily_summary_email.test_requested', 'tenants', $tenant->id, null, ['email' => strtolower($email)], $tenant->id);
+
+        return true;
     }
 
     /**
-     * Companies for the overview table: switches, active-client state and the
-     * last scheduled email.
+     * Every company (matching the search) for the overview: switches,
+     * active-client state, last scheduled email. Filter with filterRows().
      */
-    public function overview(?string $search = null, ?string $state = null): Collection
+    public function overview(?string $search = null): Collection
     {
-        $today = now()->toDateString();
         $tenants = Tenant::query()
             ->when($search, fn ($q) => $q->where(fn ($w) => $w->where('company_name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))
             ->orderBy('company_name')
             ->get(['id', 'company_name', 'email', 'status', 'timezone', 'settings']);
 
-        $live = DB::table('tenant_subscriptions')
-            ->whereIn('tenant_id', $tenants->pluck('id'))
-            ->where(fn ($q) => $q->where(fn ($a) => $a->where('status', 'active')->where(fn ($e) => $e->whereNull('end_date')->orWhereDate('end_date', '>=', $today)))
-                ->orWhere(fn ($a) => $a->where('status', 'trial')->where(fn ($e) => $e->whereNull('trial_ends_at')->orWhereDate('trial_ends_at', '>=', $today))))
-            ->pluck('tenant_id')->unique()->flip();
+        $live = $this->liveSubscriptionIds($tenants->pluck('id'))->flip();
 
         $last = Schema::hasTable(self::LOG_TABLE)
             ? DB::table(self::LOG_TABLE . ' as l')
@@ -119,22 +146,51 @@ class DailySummaryEmailService
 
         return $tenants->map(function (Tenant $t) use ($live, $last) {
             $s = $this->companySettings($t);
+            $active = $t->status === 'active' && $live->has($t->id);
 
             return (object) [
                 'tenant' => $t,
-                'active_client' => $t->status === 'active' && $live->has($t->id),
+                'active_client' => $active,
+                'inactive_reason' => $active ? null : ($t->status !== 'active' ? 'Company is '.$t->status : 'No running plan or trial'),
                 'superadmin_enabled' => $s['superadmin_enabled'],
                 'company_enabled' => $s['enabled'],
                 'send_time' => $s['send_time'],
                 'has_email' => (bool) filter_var((string) $t->email, FILTER_VALIDATE_EMAIL),
                 'last' => $last->get($t->id),
             ];
+        })->values();
+    }
+
+    /** Narrow overview() rows: $client active (default) | inactive | all; $state on | off | failed. */
+    public function filterRows(Collection $rows, ?string $client, ?string $state): Collection
+    {
+        return $rows->filter(fn ($r) => match ($client ?: 'active') {
+            'inactive' => ! $r->active_client,
+            'all' => true,
+            default => $r->active_client,
         })->filter(fn ($r) => match ($state) {
             'on' => $r->superadmin_enabled && $r->company_enabled,
             'off' => ! ($r->superadmin_enabled && $r->company_enabled),
             'failed' => $r->last && in_array($r->last->status, ['failed', 'partial'], true),
             default => true,
         })->values();
+    }
+
+    /** Tiles at the top of the page (over every company, ignoring the filters). */
+    public function stats(Collection $rows): array
+    {
+        $active = $rows->where('active_client', true);
+        $today = $this->todayCounts();
+
+        return [
+            'active' => $active->count(),
+            'inactive' => $rows->count() - $active->count(),
+            'on' => $active->filter(fn ($r) => $r->superadmin_enabled && $r->company_enabled)->count(),
+            'off' => $active->filter(fn ($r) => ! ($r->superadmin_enabled && $r->company_enabled))->count(),
+            'sent_today' => (int) (($today['sent'] ?? 0) + ($today['partial'] ?? 0)),
+            'failed_today' => (int) ($today['failed'] ?? 0),
+            'pending' => (int) (($today['requested'] ?? 0) + ($today['sending'] ?? 0)),
+        ];
     }
 
     /** Send history across companies, newest first. */
