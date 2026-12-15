@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
- * Daily Summary Email — superadmin control of the HRM's daily 7-day
+ * Daily Summary Email — superadmin control of the HRM's daily month-to-date
  * attendance email: global switch, per-company switch (default on), test
  * send per company and the send history across companies.
  */

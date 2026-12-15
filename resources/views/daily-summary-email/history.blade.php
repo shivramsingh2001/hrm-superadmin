@@ -74,7 +74,7 @@
                 <td class="sr">{{ $logs->firstItem() + $loop->index }}</td>
                 <td class="text-nowrap text-secondary">{{ \Illuminate\Support\Carbon::parse($l->sent_at ?? $l->updated_at)->format('d M Y H:i') }}</td>
                 <td>{{ $l->company_name ?? '#'.$l->tenant_id }}</td>
-                <td class="text-nowrap">{{ $d->copy()->subDays(6)->format('d M') }} – {{ $d->format('d M Y') }}</td>
+                <td class="text-nowrap">{{ $d->copy()->startOfMonth()->format('d M') }} – {{ $d->format('d M Y') }}</td>
                 <td>{{ $l->trigger === 'schedule' ? 'Daily' : ucfirst($l->trigger) }}</td>
                 <td><span class="badge bg-{{ $badge($l->status) }}">{{ ucfirst($l->status) }}</span></td>
                 <td>{{ implode(', ', $to) ?: '—' }}@if($l->recipient_count && count($to) > 1)<div class="text-secondary small">{{ $l->recipient_count }} delivered</div>@endif</td>

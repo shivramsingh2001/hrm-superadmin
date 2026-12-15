@@ -96,7 +96,7 @@
             <h3>Platform switch <span class="ds-state {{ $globalEnabled ? 'on' : 'off' }}">{{ $globalEnabled ? 'On' : 'Off' }}</span></h3>
             <p>
                 @if($globalEnabled)
-                    Every <strong>active company</strong> gets a 7-day attendance email each morning (default 09:00, its own timezone) —
+                    Every <strong>active company</strong> gets a month-to-date attendance email each morning (default 09:00, its own timezone) —
                     when its superadmin switch and the company's own switch are both on. Suspended companies and companies without a running plan or trial never get it.
                 @else
                     <strong>No company gets the email</strong> while this is off — the per-company switches below are kept as they are.
@@ -282,7 +282,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body small">
-                    <p class="mb-2">Sends yesterday's 7-day summary of <strong id="dsTestCompany"></strong> to one address. It goes out within a minute; the result shows in the send history.</p>
+                    <p class="mb-2">Sends this month's summary (up to today) of <strong id="dsTestCompany"></strong> to one address. It goes out within a minute; the result shows in the send history.</p>
                     <label class="form-label small text-secondary mb-1" for="dsTestEmail">Email address</label>
                     <input type="email" name="email" id="dsTestEmail" required class="form-control form-control-sm" value="{{ auth()->user()->email }}">
                 </div>

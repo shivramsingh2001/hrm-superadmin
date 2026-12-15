@@ -75,10 +75,10 @@ class DailySummaryEmailService
             ['superadmin_enabled' => $old], ['superadmin_enabled' => $enabled], $tenant->id);
     }
 
-    /** Yesterday in the company's timezone — the newest day the email covers. */
+    /** Today in the company's timezone — the newest day the email covers (month to date). */
     public function defaultLastDay(Tenant $tenant): string
     {
-        return Carbon::now($tenant->timezone ?: config('app.timezone'))->subDay()->toDateString();
+        return Carbon::now($tenant->timezone ?: config('app.timezone'))->toDateString();
     }
 
     /**
@@ -106,7 +106,7 @@ class DailySummaryEmailService
     }
 
     /**
-     * Queue a test send of yesterday's email to one address; the HRM sends it
+     * Queue a test send of the month-to-date email to one address; the HRM sends it
      * within a minute. Refused (false) for a company that is not an active client.
      */
     public function requestTest(Tenant $tenant, string $email): bool

@@ -235,7 +235,7 @@
                         <span>Daily summary email</span>
                         <a href="{{ route('daily-summary-email.index', ['q' => $tenant->company_name]) }}" class="small text-decoration-none">History &amp; test</a>
                     </div><div class="card-body small">
-                    <div class="mb-2 text-secondary">7-day attendance email every morning at {{ $dse['send_time'] ?? '09:00' }} to {{ $tenant->email ?: 'the company email' }}.
+                    <div class="mb-2 text-secondary">Month-to-date attendance email every morning at {{ $dse['send_time'] ?? '09:00' }} to {{ $tenant->email ?: 'the company email' }}.
                         Company's own switch: <strong>{{ ($dse['enabled'] ?? true) ? 'On' : 'Off' }}</strong>.</div>
                     <form method="POST" action="{{ route('daily-summary-email.company', $tenant) }}">@csrf
                         <input type="hidden" name="enabled" value="{{ $dseOn ? 0 : 1 }}">
