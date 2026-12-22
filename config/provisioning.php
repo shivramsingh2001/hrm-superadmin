@@ -44,41 +44,129 @@ return [
         ['name' => 'Unpaid Leave', 'credit_type' => 'no', 'credit_value' => 0, 'description' => 'Leave without pay.', 'code' => 'lwp'],
     ],
 
-    // System roles + (module, action) grants seeded into roles / role_permissions.
-    // action: view|create|edit|delete|approve|export. 'all' expands to every action.
+    // Roles + permissions seeded into roles / role_permissions for a new company.
+    //
+    // admin / hr / manager / employee MUST stay identical to the HRM app's
+    // config/rbac.php 'system_roles' (that app's `rbac:sync-roles` uses it) —
+    // copied from there 2026-12-22. They used to be an old, short list here, so
+    // companies created from this panel got e.g. a Manager without expenses /
+    // payroll / team and every grant at scope=company. Change both files together;
+    // tests/Feature/ProvisioningRolePermissionsTest.php checks the key grants.
+    //
+    // Per module: 'all' = every action in all_actions (scope company);
+    // ['view', 'edit'] = those actions (scope company);
+    // ['view' => 'team', 'edit'] = per-action scope (own / team / company).
     'roles' => [
         'admin' => [
             'name' => 'Administrator', 'is_system' => true,
             'permissions' => [
-                'attendance' => 'all', 'leave' => 'all', 'payroll' => 'all', 'tasks' => 'all',
-                'projects' => 'all', 'recruitment' => 'all', 'onboarding' => 'all', 'offboarding' => 'all',
-                'expenses' => 'all', 'loans' => 'all', 'meetings' => 'all', 'announcements' => 'all',
-                'reports' => 'all', 'settings' => 'all',
+                'employee' => 'all',
+                'attendance' => 'all',
+                'leave' => 'all',
+                'payroll' => 'all',
+                'tasks' => 'all',
+                'projects' => 'all',
+                'recruitment' => 'all',
+                'onboarding' => 'all',
+                'offboarding' => 'all',
+                'expenses' => 'all',
+                'loans' => 'all',
+                'meetings' => 'all',
+                'announcements' => 'all',
+                'reports' => 'all',
+                'settings' => 'all',
+                'performance' => 'all',
+                'performance_reviews' => 'all',
+                'overtime' => 'all',
+                'team' => 'all',
+                'requests' => 'all',
+                'branches' => 'all',
+                'assets' => 'all',
+                'broadcasts' => 'all',
+                'sites' => 'all',
+                'site_visits' => 'all',
             ],
         ],
         'hr' => [
             'name' => 'HR', 'is_system' => true,
             'permissions' => [
-                'attendance' => 'all', 'leave' => 'all', 'payroll' => ['view'], 'tasks' => ['view'],
-                'recruitment' => 'all', 'onboarding' => 'all', 'offboarding' => 'all',
-                'loans' => ['view'], 'meetings' => 'all', 'announcements' => 'all',
+                'employee' => 'all',
+                'attendance' => 'all',
+                'leave' => 'all',
+                'payroll' => 'all',
+                'tasks' => 'all',
+                'projects' => 'all',
+                'expenses' => 'all',
+                'recruitment' => 'all',
+                'onboarding' => 'all',
+                'offboarding' => 'all',
+                'loans' => ['view'],
+                'meetings' => 'all',
+                'announcements' => 'all',
                 'reports' => ['view', 'export'],
+                'performance' => 'all',
+                'performance_reviews' => 'all',
+                'overtime' => 'all',
+                'team' => 'all',
+                'requests' => 'all',
+                'branches' => 'all',
+                'assets' => 'all',
+                'broadcasts' => 'all',
+                'sites' => 'all',
+                'site_visits' => 'all',
             ],
         ],
         'manager' => [
             'name' => 'Manager', 'is_system' => true,
             'permissions' => [
-                'attendance' => ['view', 'approve'], 'leave' => ['view', 'approve'],
-                'tasks' => 'all', 'projects' => ['view'], 'recruitment' => ['view'],
-                'meetings' => 'all', 'reports' => ['view'],
+                'employee' => ['view' => 'team'],
+                'attendance' => ['view' => 'team', 'approve' => 'team', 'edit' => 'team'],
+                'leave' => ['view' => 'team', 'approve' => 'team'],
+                'tasks' => 'all',
+                'expenses' => ['view' => 'team', 'approve' => 'team'],
+                'payroll' => ['view' => 'own'],
+                'projects' => ['view', 'edit' => 'own'],
+                'recruitment' => ['view'],
+                'meetings' => ['view' => 'own', 'edit' => 'own'],
+                'reports' => ['view'],
+                'performance' => ['view' => 'company', 'approve' => 'company'],
+                'performance_reviews' => ['view' => 'team', 'create' => 'team', 'edit' => 'team', 'delete' => 'team'],
+                'team' => ['view' => 'team', 'export' => 'team'],
+                'overtime' => ['view' => 'team', 'approve' => 'team'],
+                'requests' => ['view' => 'team', 'approve' => 'team'],
+                'loans' => ['view' => 'team'],
+                'branches' => ['view' => 'company'],
+                'assets' => ['view' => 'team'],
+                'offboarding' => ['view' => 'team', 'approve' => 'team'],
+                'broadcasts' => ['view'],
+                'sites' => ['view' => 'company'],
+                'site_visits' => ['view' => 'team', 'create' => 'own', 'edit' => 'own', 'export' => 'team'],
             ],
         ],
         'employee' => [
             'name' => 'Employee', 'is_system' => true,
             'permissions' => [
-                'attendance' => ['view'], 'leave' => ['view', 'create'],
-                'tasks' => ['view', 'edit'], 'payroll' => ['view'], 'loans' => ['view', 'create'],
-                'meetings' => ['view'], 'announcements' => ['view'],
+                'employee' => ['view' => 'own'],
+                'attendance' => ['view' => 'own'],
+                'leave' => ['view' => 'own', 'create' => 'own'],
+                'tasks' => ['view', 'edit'],
+                'payroll' => ['view' => 'own'],
+                'expenses' => ['view' => 'own', 'create' => 'own'],
+                'loans' => ['view' => 'own', 'create' => 'own'],
+                'meetings' => ['view' => 'own', 'edit' => 'own'],
+                'announcements' => ['view'],
+                'performance' => ['view' => 'own'],
+                'performance_reviews' => ['view' => 'own'],
+                'projects' => ['view' => 'own'],
+                'team' => ['view' => 'own'],
+                'overtime' => ['view' => 'own', 'create' => 'own'],
+                'requests' => ['view' => 'own', 'create' => 'own'],
+                'branches' => ['view' => 'company'],
+                'assets' => ['view' => 'own'],
+                'offboarding' => ['view' => 'own', 'create' => 'own'],
+                'broadcasts' => ['view'],
+                'sites' => ['view' => 'company'],
+                'site_visits' => ['view' => 'own', 'create' => 'own', 'edit' => 'own'],
             ],
         ],
         'finance' => [
@@ -94,7 +182,8 @@ return [
         ],
     ],
 
-    'all_actions' => ['view', 'create', 'edit', 'delete', 'approve', 'export'],
+    // Same list as config('rbac.actions') here and in the HRM app ('manage' included).
+    'all_actions' => ['view', 'create', 'edit', 'delete', 'approve', 'export', 'manage'],
 
     // Employee-id prefix for the seeded tenant-admin user (matches HRM convention).
     'employee_id_prefix' => 'SH',

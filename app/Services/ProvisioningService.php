@@ -261,10 +261,12 @@ class ProvisioningService
                         ['tenant_id' => $tenant->id, 'slug' => $slug],
                         ['name' => $def['name'], 'is_system' => $def['is_system'] ? 1 : 0, 'description' => $def['name'] . ' role'],
                     );
-                    foreach ($def['permissions'] as $module => $actions) {
-                        $actions = $actions === 'all' ? $allActions : (array) $actions;
-                        foreach ($actions as $action) {
-                            RolePermission::firstOrCreate(['role_id' => $role->id, 'module' => $module, 'action' => $action]);
+                    foreach ($def['permissions'] as $module => $spec) {
+                        foreach (self::grants($spec, $allActions) as $action => $scope) {
+                            RolePermission::updateOrCreate(
+                                ['role_id' => $role->id, 'module' => $module, 'action' => $action],
+                                ['scope' => $scope],
+                            );
                         }
                     }
                 }
@@ -374,5 +376,35 @@ class ProvisioningService
     private function lastStep(array $steps): ?string
     {
         return array_key_last($steps) ?: 'tenant';
+    }
+
+    /**
+     * One module's grant spec from config('provisioning.roles') → [action => scope], read the
+     * same way as the HRM app's `rbac:sync-roles` (resolveActionScopes): 'all' = every action at
+     * company scope, a plain list entry ('view') = company scope, 'view' => 'team' = that scope.
+     * Unknown actions / scopes are skipped.
+     *
+     * @param  string|array<int|string,string>  $spec
+     * @param  list<string>  $allActions
+     * @return array<string,string>
+     */
+    public static function grants(string|array $spec, array $allActions): array
+    {
+        if ($spec === 'all') {
+            return array_fill_keys($allActions, 'company');
+        }
+        $scopes = ['own', 'team', 'company'];
+        $out = [];
+        foreach ((array) $spec as $key => $value) {
+            if (is_int($key)) {
+                if (in_array($value, $allActions, true)) {
+                    $out[$value] = 'company';
+                }
+            } elseif (in_array($key, $allActions, true) && in_array($value, $scopes, true)) {
+                $out[$key] = $value;
+            }
+        }
+
+        return $out;
     }
 }
