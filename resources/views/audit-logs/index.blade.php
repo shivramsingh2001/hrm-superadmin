@@ -19,7 +19,11 @@
     table.al-table code { font-size: .72rem; color: #4338ca; background: #eef2ff; padding: .1rem .35rem; border-radius: .3rem; }
     table.al-table .sr { color: #adb3ba; width: 2.6rem; white-space: nowrap; }
     table.al-table .diff { max-width: 340px; font-size: .72rem; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .actor-pill { font-size: .68rem; font-weight: 600; background: #f3f4f6; color: #374151; padding: .1rem .4rem; border-radius: .3rem; }
+    .actor-pill { font-size: .68rem; font-weight: 600; background: #f3f4f6; color: #374151; padding: .12rem .45rem; border-radius: .3rem; white-space: nowrap; }
+    .actor-pill.actor-super_admin { background: #eff6ff; color: #0d6efd; }
+    .actor-pill.actor-super_admin_impersonating { background: #fff7ed; color: #c2410c; }
+    .actor-pill.actor-tenant_user { background: #ecfdf5; color: #047857; }
+    .actor-pill.actor-system { background: #f3f4f6; color: #4b5563; }
 </style>
 
 <div class="al-wrap">
@@ -67,7 +71,7 @@
 
     <div class="card"><div class="table-responsive">
         <table class="table al-table align-middle mb-0">
-            <thead><tr><th class="sr">Sr. No.</th><th>When</th><th>Actor</th><th>Tenant</th><th>Action</th><th>Table Name</th><th>Record ID</th><th class="text-center">Details</th></tr></thead>
+            <thead><tr><th class="sr">Sr. No.</th><th>When</th><th>Actor</th><th>Actor Type</th><th>Tenant</th><th>Action</th><th>Table Name</th><th>Record ID</th><th class="text-center">Details</th></tr></thead>
             <tbody>
             @forelse($logs as $log)
                 <tr>
@@ -95,8 +99,11 @@
                         ];
                     @endphp
                     <td>
-                        <div class="fw-semibold">{{ $actorName ?? ($log->actor_id ? '#'.$log->actor_id : '—') }}</div>
-                        <span class="actor-pill">{{ $typeLabel }}{{ $asUser ? ' '.$asUser : '' }}</span>
+                        <span class="fw-semibold">{{ $actorName ?? ($log->actor_id ? '#'.$log->actor_id : '—') }}</span>
+                    </td>
+                    <td>
+                        <span class="actor-pill actor-{{ $log->actor_type }}">{{ $typeLabel }}</span>
+                        @if($asUser)<div class="small text-secondary mt-1">{{ $asUser }}</div>@endif
                     </td>
                     <td>{{ $tenants[$log->tenant_id] ?? ($log->tenant_id ? '#'.$log->tenant_id : '—') }}</td>
                     <td><code>{{ $log->action }}</code></td>
@@ -118,7 +125,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="8" class="text-secondary">No audit records match.</td></tr>
+                <tr><td colspan="9" class="text-secondary">No audit records match.</td></tr>
             @endforelse
             </tbody>
         </table>
