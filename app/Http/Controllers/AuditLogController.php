@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\SuperAdmin;
 use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -16,6 +17,7 @@ class AuditLogController extends Controller
 
         return view('audit-logs.index', [
             'logs' => $logs,
+            'names' => $this->actorNames($logs->getCollection()),
             'admins' => SuperAdmin::orderBy('name')->pluck('name', 'id'),
             'tenants' => Tenant::orderBy('company_name')->pluck('company_name', 'id'),
             'actions' => AuditLog::query()->select('action')->distinct()->orderBy('action')->pluck('action'),
@@ -38,6 +40,24 @@ class AuditLogController extends Controller
             }
             fclose($out);
         }, 'audit-logs-' . now()->format('Ymd-His') . '.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * Names for the Actor column of one page, two small lookups: super admins (also for
+     * super_admin_impersonating) and tenant users (actor or the user being impersonated).
+     *
+     * @return array{admins: \Illuminate\Support\Collection<int,string>, users: \Illuminate\Support\Collection<int,string>}
+     */
+    private function actorNames($logs): array
+    {
+        $adminIds = $logs->whereIn('actor_type', ['super_admin', 'super_admin_impersonating'])->pluck('actor_id');
+        $userIds = $logs->where('actor_type', 'tenant_user')->pluck('actor_id')
+            ->merge($logs->pluck('impersonating_user_id'))->filter()->unique();
+
+        return [
+            'admins' => SuperAdmin::whereIn('id', $adminIds->filter()->unique())->pluck('name', 'id'),
+            'users' => User::whereIn('id', $userIds)->pluck('name', 'id'),
+        ];
     }
 
     private function filtered(Request $request)
