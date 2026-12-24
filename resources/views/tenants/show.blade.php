@@ -607,10 +607,10 @@
                     <span class="badge bg-light text-dark border">{{ count($impersonations) }}</span>
                 </div>
                 <div class="table-responsive"><table class="table table-sm mb-0">
-                    <thead><tr><th style="width:2.6rem">Sr. No.</th><th>When</th><th>By</th><th>As user</th><th>State</th></tr></thead>
+                    <thead><tr><th style="width:2.6rem">Sr. No.</th><th>When <span class="text-secondary fw-normal">(IST)</span></th><th>By</th><th>As user</th><th>State</th></tr></thead>
                     <tbody>
                     @forelse($impersonations as $s)
-                        <tr><td class="text-secondary">{{ $loop->iteration }}</td><td class="text-secondary">{{ $s->started_at->format('d M H:i') }}</td>
+                        <tr><td class="text-secondary">{{ $loop->iteration }}</td><td class="text-secondary">{{ \App\Support\DisplayTime::format($s->started_at, 'd M, h:i A') }}</td>
                             <td>{{ $s->superAdmin->name ?? '#'.$s->super_admin_id }}</td>
                             <td>#{{ $s->tenant_user_id }}</td>
                             <td>@if($s->isLive())<span class="badge bg-success">live</span>@elseif($s->ended_at)<span class="badge bg-secondary">{{ $s->end_reason }}</span>@else<span class="badge bg-warning text-dark">expired</span>@endif</td></tr>

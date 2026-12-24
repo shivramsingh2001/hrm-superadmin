@@ -24,6 +24,9 @@ return [
     // Where the HRM's "consume" endpoint lives. In prod this would be
     // https://{subdomain}.{tenant_domain}; locally the HRM resolves the tenant
     // from the ?tenant= query param that start() appends.
+    // Timezone the panel shows its OWN saved times in (they are stored in UTC). See App\Support\DisplayTime.
+    'display_timezone' => env('DISPLAY_TIMEZONE', 'Asia/Kolkata'),
+
     'hrm_web_url' => env('HRM_WEB_URL', env('HRM_INTERNAL_URL', 'http://127.0.0.1:8000')),
 
     // --- Security (Phase 7) ---------------------------------------------------

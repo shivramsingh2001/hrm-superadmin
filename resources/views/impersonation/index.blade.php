@@ -26,12 +26,12 @@
 
     <div class="card"><div class="table-responsive">
         <table class="table im-table align-middle mb-0">
-            <thead><tr><th class="sr">Sr. No.</th><th>Started</th><th>Super admin</th><th>Tenant</th><th>As user</th><th>Expires</th><th>State</th><th class="text-end">Action</th></tr></thead>
+            <thead><tr><th class="sr">Sr. No.</th><th>Started <span class="text-secondary fw-normal">(IST)</span></th><th>Super admin</th><th>Tenant</th><th>As user</th><th>Expires <span class="text-secondary fw-normal">(IST)</span></th><th>State</th><th class="text-end">Action</th></tr></thead>
             <tbody>
             @forelse($sessions as $s)
                 <tr>
                     <td class="sr">{{ $sessions->firstItem() + $loop->index }}</td>
-                    <td class="text-secondary">{{ $s->started_at->format('d M H:i') }}</td>
+                    <td class="text-secondary">{{ \App\Support\DisplayTime::format($s->started_at, 'd M Y, h:i A') }}</td>
                     <td class="fw-semibold">{{ $s->superAdmin->name ?? '#'.$s->super_admin_id }}</td>
                     <td>
                         @php($rowAdmin = $primaryAdmins[$s->tenant_id] ?? null)
@@ -57,7 +57,7 @@
                             {{ $s->tenantUser->name ?? '#'.$s->tenant_user_id }}
                         @endif
                     </td>
-                    <td class="text-secondary">{{ optional($s->expires_at)->format('d M H:i') }}</td>
+                    <td class="text-secondary">{{ \App\Support\DisplayTime::format($s->expires_at, 'd M Y, h:i A') ?: '—' }}</td>
                     <td>
                         @if($s->isLive())<span class="state-pill state-live">live</span>
                         @elseif($s->ended_at)<span class="state-pill state-ended">ended · {{ $s->end_reason }}</span>
