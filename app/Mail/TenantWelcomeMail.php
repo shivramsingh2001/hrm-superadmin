@@ -18,6 +18,7 @@ class TenantWelcomeMail extends Mailable
         public string $adminName,
         public string $adminEmail,
         public string $password,
+        public string $employeeId = "",
     ) {
     }
 
@@ -29,7 +30,7 @@ class TenantWelcomeMail extends Mailable
     public function content(): Content
     {
         return new Content(view: 'mail.tenant-welcome', with: [
-            'loginUrl' => rtrim((string) config('platform.hrm_web_url'), '/'),
+            'loginUrl' => \App\Services\ProvisioningService::loginUrl(),
         ]);
     }
 }

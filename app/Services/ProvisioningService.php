@@ -281,6 +281,7 @@ class ProvisioningService
                             $input['admin_name'],
                             $input['admin_email'],
                             $plainPassword,
+                            (string) $admin->employee_id,
                         ));
                         $steps['welcome_email'] = 'sent';
                     } catch (\Throwable $e) {
@@ -319,7 +320,20 @@ class ProvisioningService
 
         $run->update(['status' => 'done', 'tenant_id' => $tenant->id, 'steps' => $steps]);
 
-        return ['tenant' => $tenant, 'admin_password' => $plainPassword, 'run' => $run];
+        // login_url: every company signs in at the one HRM address (no per-company subdomain).
+        return [
+            'tenant' => $tenant,
+            'admin_password' => $plainPassword,
+            'admin_employee_id' => isset($steps['admin_user']) ? User::whereKey($steps['admin_user'])->value('employee_id') : null,
+            'login_url' => self::loginUrl(),
+            'run' => $run,
+        ];
+    }
+
+    /** The HRM web address every company signs in at (HRM_WEB_URL, e.g. https://hrms.shurttech.com). */
+    public static function loginUrl(): string
+    {
+        return rtrim((string) config('platform.hrm_web_url'), '/');
     }
 
     private function assertSubdomain(string $sub): void

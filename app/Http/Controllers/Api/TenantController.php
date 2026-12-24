@@ -91,6 +91,8 @@ class TenantController extends ApiController
             'tenant' => $r['tenant'],
             'admin_email' => $data['admin_email'],
             'admin_password' => $r['admin_password'], // shown once
+            'admin_employee_id' => $r['admin_employee_id'],
+            'login_url' => $r['login_url'],
         ], 201);
     }
 

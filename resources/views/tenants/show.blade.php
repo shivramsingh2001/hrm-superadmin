@@ -5,13 +5,50 @@
 
 @section('content')
 @if(session('provision_admin_password'))
+    @php
+        $loginUrl = \App\Services\ProvisioningService::loginUrl();
+        $creds = [
+            'Login URL' => $loginUrl,
+            'Email' => session('provision_admin_email'),
+            'Employee ID' => session('provision_admin_employee_id'),
+            'Password' => session('provision_admin_password'),
+        ];
+        $credsText = collect($creds)->filter()->map(fn ($v, $k) => "{$k}: {$v}")->implode("\n");
+    @endphp
     <div class="alert alert-success">
-        <strong>Tenant provisioned.</strong> The tenant admin can sign in at
-        <code>https://{{ $tenant->subdomain }}.hrmplatform…</code> with
-        <code>{{ session('provision_admin_email') }}</code> and this one-time password
-        (shown once — copy it now):
-        <div class="mt-1"><code style="font-size:1.1rem">{{ session('provision_admin_password') }}</code></div>
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <strong>Tenant provisioned.</strong>
+            <button type="button" class="btn btn-sm btn-outline-success" id="copyCredsBtn" data-creds="{{ $credsText }}">
+                <i class="bi bi-clipboard"></i> Copy all
+            </button>
+        </div>
+        <div class="small mb-2">The company admin signs in at the HRM address below. The password is shown <strong>once</strong> — copy it now.</div>
+        <table class="table table-sm table-borderless mb-0" style="max-width:560px">
+            @foreach($creds as $label => $value)
+                @if($value)
+                    <tr>
+                        <th class="ps-0 fw-semibold" style="width:120px">{{ $label }}</th>
+                        <td>
+                            @if($label === 'Login URL')
+                                <a href="{{ $value }}" target="_blank" rel="noopener"><code>{{ $value }}</code></a>
+                            @else
+                                <code style="{{ $label === 'Password' ? 'font-size:1.05rem' : '' }}">{{ $value }}</code>
+                            @endif
+                        </td>
+                    </tr>
+                @endif
+            @endforeach
+        </table>
     </div>
+    <script>
+        document.getElementById('copyCredsBtn')?.addEventListener('click', function () {
+            const btn = this;
+            navigator.clipboard.writeText(btn.dataset.creds).then(function () {
+                btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+                setTimeout(function () { btn.innerHTML = '<i class="bi bi-clipboard"></i> Copy all'; }, 2000);
+            });
+        });
+    </script>
 @elseif(session('provision_admin_password') === null && session()->has('provision_admin_email'))
     <div class="alert alert-info">Tenant already had an admin user — no new password generated.</div>
 @endif

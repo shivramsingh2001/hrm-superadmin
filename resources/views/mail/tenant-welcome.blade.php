@@ -7,6 +7,9 @@
     <table style="border-collapse:collapse">
         <tr><td style="padding:4px 12px 4px 0"><strong>Login URL</strong></td><td><a href="{{ $loginUrl }}">{{ $loginUrl }}</a></td></tr>
         <tr><td style="padding:4px 12px 4px 0"><strong>Email</strong></td><td>{{ $adminEmail }}</td></tr>
+        @if($employeeId !== '')
+        <tr><td style="padding:4px 12px 4px 0"><strong>Employee ID</strong></td><td>{{ $employeeId }}</td></tr>
+        @endif
         <tr><td style="padding:4px 12px 4px 0"><strong>Temporary password</strong></td><td><code>{{ $password }}</code></td></tr>
     </table>
     <p>Please sign in and change your password. First-run checklist:</p>

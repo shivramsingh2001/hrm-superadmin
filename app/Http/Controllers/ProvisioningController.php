@@ -116,6 +116,7 @@ class ProvisioningController extends Controller
         return redirect()->route('tenants.show', $result['tenant'])
             ->with('success', 'Tenant provisioned.')
             ->with('provision_admin_password', $result['admin_password'])
-            ->with('provision_admin_email', $data['admin_email']);
+            ->with('provision_admin_email', $data['admin_email'])
+            ->with('provision_admin_employee_id', $result['admin_employee_id']);
     }
 }
