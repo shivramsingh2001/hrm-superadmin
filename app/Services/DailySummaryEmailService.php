@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Schema;
  *
  *   platform_settings['daily_summary_email.enabled']        global on/off (missing = on)
  *   tenants.settings['daily_summary_email']['superadmin_enabled']  per company (missing = on)
+ *   tenants.settings['daily_summary_email']['send_time']           per company HH:MM, company timezone (missing = 09:00)
  *   daily_summary_mail_logs row, trigger "test", status "requested"  → HRM sends it within a minute
  */
 class DailySummaryEmailService
@@ -61,6 +62,38 @@ class DailySummaryEmailService
             'send_time' => (string) ($s['send_time'] ?? '09:00'),
             'extra_count' => count((array) ($s['extra_recipients'] ?? [])),
         ];
+    }
+
+    /**
+     * Send time (HH:MM, the company's timezone) — the same key the company edits in HRM → Settings →
+     * Daily Summary Email, so both screens show the same time. Only this key is written. False when
+     * the company already had this time (nothing saved, nothing logged).
+     */
+    public function setSendTime(Tenant $tenant, string $time): bool
+    {
+        $all = (array) ($tenant->settings ?? []);
+        $old = (string) ($all['daily_summary_email']['send_time'] ?? '09:00');
+        if ($old === $time) {
+            return false;
+        }
+        $all['daily_summary_email'] = array_merge((array) ($all['daily_summary_email'] ?? []), ['send_time' => $time]);
+        $tenant->update(['settings' => $all]);
+
+        AuditLogger::record('daily_summary_email.send_time_changed', 'tenants', $tenant->id,
+            ['send_time' => $old], ['send_time' => $time], $tenant->id);
+
+        return true;
+    }
+
+    /** One send time for every company (each company's own time is replaced). Returns how many changed. */
+    public function setSendTimeForAll(string $time): int
+    {
+        $changed = 0;
+        Tenant::query()->orderBy('id')->each(function (Tenant $t) use ($time, &$changed) {
+            $changed += $this->setSendTime($t, $time) ? 1 : 0;
+        });
+
+        return $changed;
     }
 
     /** Superadmin per-company switch — only this key is written; the company's own settings stay. */

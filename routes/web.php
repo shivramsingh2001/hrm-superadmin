@@ -168,6 +168,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('sa_perm:daily_summary_email,edit')->group(function () {
         Route::post('/daily-summary-email/global', [\App\Http\Controllers\DailySummaryEmailController::class, 'toggleGlobal'])->name('daily-summary-email.global');
         Route::post('/daily-summary-email/tenants/{tenant}', [\App\Http\Controllers\DailySummaryEmailController::class, 'toggleCompany'])->name('daily-summary-email.company');
+        Route::post('/daily-summary-email/tenants/{tenant}/time', [\App\Http\Controllers\DailySummaryEmailController::class, 'updateTime'])->name('daily-summary-email.time');
+        Route::post('/daily-summary-email/time-all', [\App\Http\Controllers\DailySummaryEmailController::class, 'updateTimeForAll'])->name('daily-summary-email.time-all');
     });
     Route::post('/daily-summary-email/tenants/{tenant}/test', [\App\Http\Controllers\DailySummaryEmailController::class, 'sendTest'])
         ->middleware(['sa_perm:daily_summary_email,create', 'throttle:10,1'])->name('daily-summary-email.test');

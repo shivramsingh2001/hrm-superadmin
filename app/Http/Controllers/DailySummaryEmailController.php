@@ -77,6 +77,37 @@ class DailySummaryEmailController extends Controller
         return back()->with('success', "Daily summary email switched ".($enabled ? 'ON' : 'OFF')." for {$tenant->company_name}.");
     }
 
+    public function updateTime(Request $request, Tenant $tenant)
+    {
+        $time = $this->validTime($request);
+        $changed = $this->service->setSendTime($tenant, $time);
+
+        return back()->with('success', $changed
+            ? "Send time for {$tenant->company_name} set to ".$this->label($time)." (company time)."
+            : "{$tenant->company_name} already sends at ".$this->label($time).'.');
+    }
+
+    public function updateTimeForAll(Request $request)
+    {
+        $time = $this->validTime($request);
+        $changed = $this->service->setSendTimeForAll($time);
+
+        return back()->with('success', "Send time set to ".$this->label($time)." for every company ({$changed} changed). Each company's own timezone is used.");
+    }
+
+    private function validTime(Request $request): string
+    {
+        return $request->validate(
+            ['send_time' => ['required', 'date_format:H:i']],
+            ['send_time.date_format' => 'Pick a time like 09:00.'],
+        )['send_time'];
+    }
+
+    private function label(string $time): string
+    {
+        return \Illuminate\Support\Carbon::createFromFormat('H:i', $time)->format('h:i A');
+    }
+
     public function sendTest(Request $request, Tenant $tenant)
     {
         abort_unless($this->service->ready(), 404);

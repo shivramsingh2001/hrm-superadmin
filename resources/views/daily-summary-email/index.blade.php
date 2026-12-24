@@ -115,6 +115,19 @@
         @endif
     </div>
 
+    @if($canEdit)
+        {{-- One send time for every company (replaces each company's own time; its own timezone is used) --}}
+        <form method="POST" action="{{ route('daily-summary-email.time-all') }}" class="d-flex flex-wrap align-items-center gap-2 mb-3 ds-time-all"
+              onsubmit="return confirm('Set this send time for EVERY company? Times companies picked themselves will be replaced.')">
+            @csrf
+            <span class="fw-semibold small"><i class="bi bi-clock me-1"></i>Send time for all companies</span>
+            <input type="time" name="send_time" class="form-control form-control-sm" style="width:130px" value="{{ old('send_time', '09:00') }}" step="900" required>
+            <button class="btn btn-sm btn-primary"><i class="bi bi-check2"></i> Apply to all</button>
+            <span class="text-secondary small">Company time (each company's own timezone). Changing it does not resend an email already sent today.</span>
+            @error('send_time')<span class="text-danger small w-100">{{ $message }}</span>@enderror
+        </form>
+    @endif
+
     {{-- KPI tiles --}}
     <div class="ds-kpis">
         <a class="ds-kpi" href="{{ route('daily-summary-email.index', ['client' => 'active']) }}">
@@ -235,7 +248,24 @@
                             {{ $r->company_enabled ? 'On' : 'Off' }}
                         </span>
                     </td>
-                    <td class="text-nowrap"><i class="bi bi-clock text-secondary me-1"></i>{{ rescue(fn () => \Illuminate\Support\Carbon::createFromFormat('H:i', $r->send_time)->format('h:i A'), $r->send_time, false) }}</td>
+                    <td class="text-nowrap">
+                        @php $timeLabel = rescue(fn () => \Illuminate\Support\Carbon::createFromFormat('H:i', $r->send_time)->format('h:i A'), $r->send_time, false); @endphp
+                        @if($canEdit)
+                            <form method="POST" action="{{ route('daily-summary-email.time', $r->tenant) }}" class="d-inline-flex align-items-center gap-1 ds-time-form">
+                                @csrf
+                                <span class="ds-time-view"><i class="bi bi-clock text-secondary me-1"></i>{{ $timeLabel }}
+                                    <button type="button" class="btn btn-link btn-sm p-0 ms-1 ds-time-edit" title="Change send time"><i class="bi bi-pencil"></i></button>
+                                </span>
+                                <span class="ds-time-inputs d-none">
+                                    <input type="time" name="send_time" class="form-control form-control-sm d-inline-block" style="width:115px" value="{{ $r->send_time }}" step="900" required>
+                                    <button class="btn btn-sm btn-primary py-0 px-2" title="Save"><i class="bi bi-check2"></i></button>
+                                    <button type="button" class="btn btn-sm btn-light py-0 px-2 ds-time-cancel" title="Cancel"><i class="bi bi-x"></i></button>
+                                </span>
+                            </form>
+                        @else
+                            <i class="bi bi-clock text-secondary me-1"></i>{{ $timeLabel }}
+                        @endif
+                    </td>
                     <td class="ds-last">
                         @if($r->last)
                             <span class="ds-pill {{ $statusPill($r->last->status) }}">{{ ucfirst($r->last->status) }}</span>
@@ -302,6 +332,16 @@
         const btn = e.relatedTarget;
         document.getElementById('dsTestForm').action = btn.dataset.action;
         document.getElementById('dsTestCompany').textContent = btn.dataset.company;
+    });
+</script>
+<script>
+    document.addEventListener('click', function (e) {
+        const edit = e.target.closest('.ds-time-edit'), cancel = e.target.closest('.ds-time-cancel');
+        if (!edit && !cancel) return;
+        const form = (edit || cancel).closest('.ds-time-form');
+        form.querySelector('.ds-time-view').classList.toggle('d-none', !!edit);
+        form.querySelector('.ds-time-inputs').classList.toggle('d-none', !edit);
+        if (edit) form.querySelector('input[type=time]').focus();
     });
 </script>
 @endsection
