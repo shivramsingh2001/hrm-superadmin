@@ -194,6 +194,13 @@ return [
         'description' => 'Approved reimbursements can be added to the employee\'s next salary slip (paid with the salary) instead of a payment voucher. Needs Payroll, Expense management and the dynamic payroll engine.',
         'default' => false,
     ],
+    'finance_module' => [
+        'name' => 'Finance module',
+        'module' => 'finance',
+        'group' => 'Payroll & Finance',
+        'description' => 'Finance team with its own access on top of the normal role; checks and settles salaries and expenses.',
+        'default' => false,
+    ],
     'loan_management' => [
         'name' => 'Loan management',
         'module' => 'loans',
