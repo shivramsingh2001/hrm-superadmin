@@ -104,7 +104,7 @@ class ProvisioningService
                 $steps['tenant'] = $tenant->id;
 
                 // 2. company
-                $company = Company::firstOrNew(['tenant_id' => $tenant->id]);
+                $company = Company::firstOrNew(['tenant_id' => $tenant->id, 'isdefault' => 1]);
                 $company->fill([
                     'name' => $input['company_name'],
                     'legal_name' => $input['legal_name'] ?? $input['company_name'],

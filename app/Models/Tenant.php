@@ -29,7 +29,8 @@ class Tenant extends Model
 
     public function company()
     {
-        return $this->hasOne(Company::class);
+        // The main one: a tenant with Group Companies (HRM) has several rows here.
+        return $this->hasOne(Company::class)->orderByDesc('isdefault')->orderBy('id');
     }
 
     public function users()

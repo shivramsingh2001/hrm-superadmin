@@ -263,6 +263,13 @@ return [
         'description' => 'Multiple branches / locations under one company.',
         'default' => false,
     ],
+    'group_companies' => [
+        'name' => 'Group Companies',
+        'module' => 'settings',
+        'group' => 'Platform',
+        'description' => 'Several legal companies in one account, each with its own logo, address, PF / ESI / TAN numbers.',
+        'default' => false,
+    ],
     'ai_assistant' => [
         'name' => 'HRM AI assistant',
         'module' => 'platform',

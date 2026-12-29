@@ -19,6 +19,7 @@ use App\Services\TenantLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class TenantController extends Controller
 {
@@ -216,7 +217,8 @@ class TenantController extends Controller
     public function update(Request $request, Tenant $tenant)
     {
         $data = $request->validate([
-            'company_name' => ['required', 'string', 'max:255'],
+            // Group companies of the tenant (HRM) may not share the main company's name.
+            'company_name' => ['required', 'string', 'max:255', Rule::unique('companies', 'name')->where('tenant_id', $tenant->id)->where('isdefault', 0)],
             'display_name' => ['nullable', 'string', 'max:255'],
             'legal_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],

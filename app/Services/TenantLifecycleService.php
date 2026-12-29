@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Post-provisioning tenant operations. Every method audits and (where relevant)
@@ -238,7 +239,8 @@ class TenantLifecycleService
             Company::where('tenant_id', $tenant->id)->update([
                 'email' => null, 'phone' => null, 'gstnumber' => null, 'pannumber' => null,
                 'address' => null, 'status' => 0,
-            ]);
+            ] + (Schema::hasColumn('companies', 'tan_number') // HRM migration 2026_12_30_000001
+                ? ['tan_number' => null, 'pf_number' => null, 'esi_number' => null, 'pt_number' => null, 'lin_number' => null] : []));
 
             $tenant->update([
                 'status' => 'inactive',
